@@ -20,7 +20,7 @@ pnpm test
 
 ## 构建 DMG
 
-1. 在 `package.json` 中设置版本，预览版使用 `0.5.0-preview.1` 这样的格式。`Info.plist` 中的 `CFBundleShortVersionString` 取三段数字，`CFBundleVersion` 每次递增。同步更新首页的下载按钮、文字链接、校验文件和发布页地址。
+1. 在 `package.json` 中设置版本，预览版使用 `0.5.0-preview.1` 这样的格式。`Info.plist` 中的 `CFBundleShortVersionString` 取三段数字，`CFBundleVersion` 每次递增。同步更新[中文首页](../README.md)和[英文首页](../README.en.md)的下载按钮、文字链接、校验文件和发布页地址。
 2. 预览版可以使用临时签名。正式版需事先在本机钥匙串安装 Developer ID Application 证书，并用 `xcrun notarytool store-credentials` 建立凭据配置。将证书完整名称放入环境变量 `SKILLSHELF_SIGN_IDENTITY`，将钥匙串配置名称放入 `SKILLSHELF_NOTARY_PROFILE`。请勿把密码、私钥、证书或令牌写入仓库。
 3. 运行以下命令。正式版会分别提交应用和 DMG 到 Apple 公证，装订票据并检查系统评估结果。缺少凭据时正式版构建会停止。
 

@@ -1,5 +1,6 @@
 <p align="center"><img src="design/app-icon.png" width="96" height="96" alt=""></p>
 <h1 align="center">SkillShelf</h1>
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
 <p align="center">在 Mac 上集中管理 OpenCode、Codex 和 Claude Code 的技能，无需打开终端。</p>
 
 <p align="center">
