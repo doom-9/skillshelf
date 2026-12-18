@@ -48,7 +48,7 @@ try {
   ).trim()
   assert.equal(entry, version)
   for (const name of ['MacOS/SkillShelf', 'Helpers/node'])
-    run('lipo', '-verify_arch', 'arm64', join(app, 'Contents', name))
+    run('lipo', join(app, 'Contents', name), '-verify_arch', 'arm64')
   run('codesign', '--verify', '--deep', '--strict', app)
   if (!version.includes('-preview.')) run('xcrun', 'stapler', 'validate', app)
   const flags = process.argv.slice(2).filter((flag) => ['--online', '--capture'].includes(flag))
