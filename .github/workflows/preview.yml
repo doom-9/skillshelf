@@ -1,0 +1,77 @@
+name: Mac preview DMG
+on:
+  workflow_dispatch:
+    inputs:
+      draft:
+        description: Create a draft prerelease for the selected preview tag
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version-file: .node-version
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - name: Check preview version and download links
+        env:
+          CREATE_DRAFT: ${{ inputs.draft }}
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-preview\.[0-9]+$ ]]
+          if [[ "$CREATE_DRAFT" == true ]]; then
+            test "$GITHUB_REF" = "refs/tags/v$version"
+          fi
+          grep -Fq "/releases/download/v$version/SkillShelf-macOS-arm64.dmg" README.md
+      - name: Install locked dependencies
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          python3 -m venv build/dmg-tools
+          build/dmg-tools/bin/python -m pip install --only-binary=:all: --require-hashes -r scripts/dmg-requirements.txt
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm package:mac
+      - run: pnpm verify:dmg
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: SkillShelf-macOS-arm64
+          path: |
+            build/*/SkillShelf-macOS-arm64.dmg
+            build/*/SkillShelf-macOS-arm64.dmg.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: build
+    if: inputs.draft && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: SkillShelf-macOS-arm64
+          path: assets
+      - name: Verify and attach both files to a private draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "assets/${GITHUB_REF_NAME#v}"
+          sha256sum --check SkillShelf-macOS-arm64.dmg.sha256
+          gh release create "$GITHUB_REF_NAME" SkillShelf-macOS-arm64.dmg SkillShelf-macOS-arm64.dmg.sha256 \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft --prerelease \
+            --title "SkillShelf $GITHUB_REF_NAME · Mac 预览版" \
+            --notes '适用于 Apple 芯片 Mac，需 macOS 26 或更高版本。本预览版仅使用临时签名，未通过 Apple 公证。请查看仓库首页的安装说明。'

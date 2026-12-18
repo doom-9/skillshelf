@@ -1,0 +1,17 @@
+node_modules/
+/build/
+.build/
+.swiftpm/
+xcuserdata/
+.DS_Store
+.env
+.env.*
+*.p12
+*.p8
+*.mobileprovision
+*.keychain-db
+*.dmg
+__pycache__/
+/examples/体验项目/.agents/
+/examples/体验项目/.claude/
+/examples/体验项目/skills-lock.json

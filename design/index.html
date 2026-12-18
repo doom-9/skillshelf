@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'none'"
+    />
+    <title>SkillShelf · Mac 交互原型</title>
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="sheets.css" />
+    <script defer src="art.js"></script>
+    <script defer src="prototype.js"></script>
+  </head>
+  <body>
+    <div class="desktop" aria-hidden="true"></div>
+    <div id="app" class="window">
+      <aside id="side" aria-label="导航"></aside>
+      <main>
+        <header class="toolbar">
+          <button class="sideToggle circle" data-action="toggle" aria-label="显示侧边栏"></button>
+          <h1 id="heading">我的技能</h1>
+          <div class="spacer"></div>
+          <label class="search glass"
+            ><span id="loupe"></span
+            ><input
+              id="query"
+              type="search"
+              aria-label="搜索技能"
+              placeholder="搜索技能"
+              autocomplete="off"
+            /><kbd>⌘ F</kbd></label
+          >
+          <div id="views" class="segmented glass" aria-label="显示方式" role="group"></div>
+          <button class="primary" id="add" data-action="add"></button>
+        </header>
+        <div id="workspace">
+          <section id="library" aria-labelledby="heading">
+            <div id="labels"></div>
+            <div id="items"></div>
+            <footer id="status"></footer>
+          </section>
+          <section id="detail" aria-label="技能详情"></section>
+        </div>
+      </main>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <dialog id="sheet" aria-labelledby="sheetTitle"></dialog>
+    <noscript>请允许浏览器运行本地脚本以查看原型。</noscript>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+{
+  "name": "skillshelf",
+  "version": "0.5.0-preview.1",
+  "license": "MIT",
+  "repository": "github:doom-9/skillshelf",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.29.0",
+  "engines": { "node": "24.23.0" },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test packages/core/test/engine.test.ts packages/core/test/library.test.ts packages/core/test/install.test.ts packages/core/test/maintenance.test.ts",
+    "build:mac": "node scripts/build-mac.mjs",
+    "verify:mac": "node scripts/verify-mac.mjs",
+    "package:mac": "node scripts/package-mac.mjs",
+    "verify:dmg": "node scripts/verify-dmg.mjs"
+  },
+  "dependencies": { "skills": "1.11.0", "yaml": "2.9.1" },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3"
+  }
+}

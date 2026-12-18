@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="54" viewBox="0 0 264 54" role="img" aria-label="下载 Mac 版 DMG">
+  <rect width="264" height="54" rx="15" fill="#0964d9"/>
+  <path d="M33 15v16m-7-7 7 7 7-7m-18 7v5a2 2 0 0 0 2 2h18a2 2 0 0 0 2-2v-5" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.3"/>
+  <text x="144" y="34" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="19" font-weight="600" fill="white" text-anchor="middle">下载 Mac 版 · DMG</text>
+</svg>
