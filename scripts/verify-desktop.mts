@@ -5,7 +5,6 @@ import { createHash } from 'node:crypto'
 import {
   cpSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -17,6 +16,7 @@ import { tmpdir, homedir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { bundle as local, current, fixture } from './client-fixture.mts'
+import { verifyDmg } from './dmg.mts'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const name = basename(local)
@@ -24,32 +24,19 @@ const run = (bin: string, ...args: string[]) => execFileSync(bin, args, { encodi
 const value = (app: string, key: string) => run('plutil', '-extract', key, 'raw', join(app, 'Contents/Info.plist'))
 const version = current
 const root = mkdtempSync(join(realpathSync(tmpdir()), 'SkillShelf Preview QA '))
-const copy = join(root, name),
-  mount = join(root, 'volume')
-let attached = false
+const copy = join(root, name)
+const copyApp = (source: string) => cpSync(source, copy, { recursive: true, verbatimSymlinks: true })
 const f = fixture()
 try {
-  let source = local
   if (process.argv.includes('--dmg')) {
     const file = 'SkillShelf-macOS-arm64.dmg'
     const dmg = resolve('dist', file)
     const digest = createHash('sha256').update(readFileSync(dmg)).digest('hex')
     assert.equal(readFileSync(dmg + '.sha256', 'utf8').trim(), `${digest}  ${file}`)
-    run('hdiutil', 'verify', '-quiet', dmg)
-    mkdirSync(mount)
-    run('diskutil', 'image', 'attach', '--readOnly', '--nobrowse', '--mountPoint', mount, dmg)
-    attached = true
-    source = join(mount, name)
-    assert.equal(realpathSync(join(mount, 'Applications')), realpathSync('/Applications'))
-    assert.deepEqual(
-      readdirSync(mount)
-        .filter((x) => !x.startsWith('.'))
-        .sort(),
-      ['Applications', name]
-    )
-    for (const asset of ['.DS_Store', '.background.tiff']) assert.ok(existsSync(join(mount, asset)))
+    verifyDmg(dmg, name, copyApp)
+  } else {
+    copyApp(local)
   }
-  cpSync(source, copy, { recursive: true, verbatimSymlinks: true })
   assert.equal(value(copy, 'CFBundleIdentifier'), 'io.github.doom-9.SkillShelf.preview')
   assert.equal(value(copy, 'SkillShelfVersion'), version)
   run('codesign', '--verify', '--strict', '--deep', copy)
@@ -115,6 +102,5 @@ try {
   const registry =
     '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
   if (existsSync(copy) && existsSync(registry)) spawnSync(registry, ['-u', copy])
-  if (attached) run('diskutil', 'eject', mount)
   rmSync(root, { recursive: true, force: true })
 }

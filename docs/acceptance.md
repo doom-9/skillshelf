@@ -4,7 +4,21 @@
 
 ## Native Shell · 1.0.0-rc.2
 
-2026-12-20 在 Apple 芯片 Mac、macOS 27.3 上，11 个工程脚本通过严格类型检查。69 项 Node 测试、7 项 macOS 界面测试、3 项 Rust 测试及应用和 DMG 隔离启动均通过。
+2026-12-20 在 Apple 芯片 Mac、macOS 27.3 上禁用 Python 后打包成功。新旧映像的背景和布局核对通过，新包通过只读挂载、复制和隔离启动检查。macOS 26 与远程 CI 待验证。
+
+### DMG 工具迁移复验 · 2026-12-20
+
+基于已推送的 `628ea14`，使用 Node 24.23.0、工作区 pnpm 12.29.0、Rust 1.100.1 和 NSH 0.10.1。第二阶段改动在本地验证。
+
+| 检查 | 结果和范围 |
+| --- | --- |
+| 生成映像 | 先确认沙盒拒绝启动 `python3`，再在禁止启动 Python 和读取旧打包缓存的同一策略下执行 `make package`。`diskutil` 生成 APFS 卷并压缩为 UDZO，未打开访达。另在本机模拟系统缺少该命令，实际用 `hdiutil` 生成 HFS+ 映像并验证签名和布局 |
+| 背景与布局 | 分别只读挂载第一阶段与本次 DMG。布局工具对两者的窗口、图标位置和卷内背景引用检查均通过。系统能从别名定位各自卷上的 TIFF。两份 TIFF 字节相同，包含 660 × 410 和 1320 × 820 两种分辨率。应用内未发现布局工具或其依赖 |
+| 失败处理 | 临时样例缺少应用图标时停止打包，临时卷已弹出，未生成最终 DMG。布局测试拒绝错误背景引用、错误应用名称和截断数据 |
+| 构建和回归 | `make typecheck`、`make test-node`、`make build`、`make verify-mac`、`make verify-upgrade` 和 `make test-native` 通过，覆盖 69 项 Node、3 项原生 Rust 测试以及同版本跨进程恢复。`make verify-dmg` 通过独立布局单测、校验文件、只读挂载、卷图标、应用程序链接、复制和隔离启动检查 |
+| 交接 | Rust 格式检查、`make docs-sync`、`make docs-check` 和本地 `actionlint` 通过。未触发 GitHub Actions。macOS 26 实机、访达窗口目视与拖放、正式签名、公证、Gatekeeper 仍待验证。此次未改界面和客户端逻辑，未重复三客户端登记测试 |
+
+`dist/SkillShelf-macOS-arm64.dmg` 为 54,003,200 字节，SHA-256 为 `224b79b095429efb10ee695f2b4ba43d2588a3f675f690d34bdce90e59fa99ff`。DMG 内应用使用本地临时签名，未发布。
 
 ### 工程脚本迁移复验 · 2026-12-20
 

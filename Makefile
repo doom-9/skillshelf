@@ -65,6 +65,7 @@ verify-mac:
 	node scripts/verify-desktop.mts --isolated
 
 verify-dmg:
+	cargo +1.100.1 test --locked --manifest-path scripts/dmg-layout/Cargo.toml --target-dir build/dmg-layout
 	node scripts/verify-desktop.mts --dmg --isolated
 
 verify-upgrade:

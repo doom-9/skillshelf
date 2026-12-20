@@ -31,7 +31,7 @@ flowchart TD
 | 安装预览与确认 | [install.tsx](../apps/desktop/src/install.tsx)、[dialogs.tsx](../apps/desktop/src/dialogs.tsx) | `state.ts` 的 `preview`、`confirm` 和 `rpc`，再查 [安装请求](../packages/core/install/rpc.ts) |
 | 原生对话框、偏好、进程异常 | [native.ts](../apps/desktop/src/native.ts)、[lib.rs](../apps/desktop/ext/skillshelf-native/src/lib.rs) | [preferences.rs](../apps/desktop/ext/skillshelf-native/src/preferences.rs)、[engine.rs](../apps/desktop/ext/skillshelf-native/src/engine.rs) |
 | 请求类型、响应与错误 | [packages/protocol](../packages/protocol/index.ts) | Rust `route` 白名单和下表相应入口。每个进程只接受自己的方法 |
-| 翻译、图标、签名或安装包 | [resources](../apps/desktop/resources)、[nsh.json](../apps/desktop/nsh.json) | [desktop.mts](../scripts/desktop.mts)、[desktop-tools.mts](../scripts/desktop-tools.mts)、[dmg-layout.py](../scripts/dmg-layout.py) |
+| 翻译、图标、签名或安装包 | [resources](../apps/desktop/resources)、[nsh.json](../apps/desktop/nsh.json) | [应用构建](../scripts/desktop.mts)、[磁盘映像](../scripts/dmg.mts)、[访达布局](../scripts/dmg-layout/src/main.rs) |
 
 ### 四个会话为什么分开
 
@@ -74,6 +74,8 @@ Node 24 直接运行 `scripts/` 中的 TypeScript ES 模块。[脚本检查](../
 
 `make sample` 和 `nsh run` 从 [Preview.tsx](../apps/desktop/Preview.tsx) 注入内存数据，再加载同一套界面。`make core` 单独启动只读扫描引擎。开发者可分别修改两边，无需同时启动。
 
-`make dev` 和 `make build` 明确从 [App.tsx](../apps/desktop/App.tsx) 构建原生 `.app`。脚本加入 Node、编译后的引擎与协议、生产依赖和许可，签名并验证后替换固定入口。只有 `make dev` 会请求本工作区的预览应用正常退出并重启。`make package` 另用 `dmgbuild` 设置 Finder 背景、图标位置和 `/Applications` 链接。命令和证书配置见 [发布指南](release.md)。
+`make dev` 和 `make build` 明确从 [App.tsx](../apps/desktop/App.tsx) 构建原生 `.app`。脚本加入 Node、编译后的引擎与协议、生产依赖和许可，签名并验证后替换固定入口。只有 `make dev` 会请求本工作区的预览应用正常退出并重启。
+
+`make package` 由 TypeScript 调用系统工具创建映像、复制应用并添加 `/Applications` 链接。独立 Rust 工具读取挂载卷和背景文件的实际标识，写入 `.DS_Store`。压缩后重新只读挂载并核对布局。工具及其依赖只在制作和验证 DMG 时编译，不进入应用或安装包。命令和证书配置见[发布指南](release.md)。
 
 Mac 界面采用 NSH 原生窗口和控件。运行 `make sample` 可对照[界面规范](mac-design.md)检查交互。Windows 可复用 TSX、协议和引擎业务规则，AppKit、UserDefaults、目录联接、数据目录、子进程路径及安装包仍需平台适配和验收，见 [路线图](ROADMAP.md)。

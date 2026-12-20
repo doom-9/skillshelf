@@ -6,7 +6,7 @@
 
 ## 准备环境
 
-使用 Apple 芯片 Mac、macOS 26 或更高版本、Xcode 命令行工具、Rust 1.100.1、[Native Shell 0.10.1](https://github.com/longbridge/nsh/releases/tag/v0.10.1)、`.node-version` 指定的官方 Node.js 发行包、`packages/package.json` 指定的 pnpm 和 Python 3.11 以上版本。Node.js 安装目录需包含发行包的 `LICENSE`。NSH 的安装路径和配置见[桌面客户端说明](../apps/desktop/README.md)。Python 工具只用于生成 Finder 的磁盘映像布局，应用运行时不需要 Python。
+使用 Apple 芯片 Mac、macOS 26 或更高版本、Xcode 命令行工具、Rust 1.100.1、[Native Shell 0.10.1](https://github.com/longbridge/nsh/releases/tag/v0.10.1)、`.node-version` 指定的官方 Node.js 发行包和 `packages/package.json` 指定的 pnpm。Node.js 安装目录需包含发行包的 `LICENSE`。NSH 的安装路径和配置见[桌面客户端说明](../apps/desktop/README.md)。
 
 ```sh
 make setup
@@ -16,7 +16,9 @@ make ui-test-mac
 
 `make build` 生成 `build/desktop/SkillShelf Preview.app`，`make dev` 还会打开该应用。`make verify-mac` 将它复制到开发目录外，清空 `PATH`，在临时主目录内检查启动和只读引擎。
 
-首次执行 `make package` 会在 `~/Library/Caches/SkillShelf/dmg-tools/` 准备独立 Python 环境，联网安装 `scripts/dmg-requirements.txt` 中锁定版本和哈希的依赖。之后复用缓存。可通过 `SKILLSHELF_PYTHON` 指定支持 `venv` 的 Python 3.11 或更高版本。日常运行与构建无需该环境。
+首次制作或验收 DMG 时，Cargo 按[独立锁文件](../scripts/dmg-layout/Cargo.lock)下载缺少的依赖，在 `build/dmg-layout/` 编译布局工具。它使用 `ds_parser` 和 `alias_record` 写入和核对访达元数据。普通构建无需此工具。全程无需 Python 或访达自动化权限。
+
+[打包脚本](../scripts/dmg.mts) 优先使用 `diskutil image` 创建 APFS 映像。系统缺少相应命令时使用 `hdiutil` 和 HFS+。两条路径均输出 UDZO 压缩映像，使用 `tiffutil` 合成两种分辨率的背景，使用 `SetFile` 和 `GetFileInfo` 设置和核对卷图标。
 
 ## 构建 DMG
 
@@ -29,7 +31,9 @@ make package
 make verify-dmg
 ```
 
-构建物位于 `dist/`，文件名为 `SkillShelf-macOS-arm64.dmg` 和 `SkillShelf-macOS-arm64.dmg.sha256`。每次打包更新同一对文件。只读挂载后，验收脚本检查应用程序链接、版本、架构、图标、许可证和签名，从映像复制应用并验证启动。界面截图由 NSH 的 macOS 测试生成。联网测试通过 Rust 集成用例验证 skills.sh 搜索、GitHub 详情与安装预览。
+构建物位于 `dist/`，文件名为 `SkillShelf-macOS-arm64.dmg` 和 `SkillShelf-macOS-arm64.dmg.sha256`。打包时先只读挂载，核对卷名、应用程序链接、卷图标、高清背景和布局，再替换输出文件。验收脚本另行运行布局测试、核对校验文件、复制应用，检查版本、架构、许可证和签名并验证隔离启动。
+
+发布前在目标系统用访达打开映像，检查 660 × 410 的窗口、背景清晰度与两个图标的位置，再拖入「应用程序」验证。自动检查覆盖布局数据，实际显示和拖放仍需实机验收。
 
 应用手动查询此仓库最近 100 条公开发行记录。标签须为 `v主版本.次版本.修订号`，预发布版本追加 `-preview.序号` 或 `-rc.序号`。仅识别发布状态与标签匹配且已上传上述 Mac 安装包的发行版。应用使用仓库、校验过的标签和固定文件名拼出下载地址。
 

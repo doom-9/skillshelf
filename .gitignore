@@ -10,7 +10,7 @@ node_modules/
 *.mobileprovision
 *.keychain-db
 *.dmg
-__pycache__/
+/scripts/dmg-layout/target/
 /examples/体验项目/.agents/
 /examples/体验项目/.claude/
 /examples/体验项目/skills-lock.json

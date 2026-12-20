@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import {
   copyFileSync,
@@ -19,7 +19,19 @@ import manifest from '../packages/package.json' with { type: 'json' }
 import core from '../packages/core/package.json' with { type: 'json' }
 import meta from '../apps/desktop/nsh.json' with { type: 'json' }
 import { licenses } from './desktop-licenses.mts'
-import { dmgPython, findNsh } from './desktop-tools.mts'
+import { createDmg, verifyDmg } from './dmg.mts'
+
+function findNsh(): string {
+  const local = join(homedir(), '.nsh/bin/nsh')
+  const bin = process.env.NSH_BIN || (existsSync(local) ? local : 'nsh')
+  const command =
+    bin === 'nsh' ? spawnSync('which', [bin], { encoding: 'utf8' }).stdout?.trim() : resolve(bin)
+  if (!command || !existsSync(command)) throw Error('Install NSH 0.10.1 or set NSH_BIN to its executable.')
+  const version = execFileSync(command, ['--version'], { encoding: 'utf8' }).trim()
+  if (!/^nsh 0\.10\.1(?:\s|$)/.test(version))
+    throw Error(`Expected NSH 0.10.1, found ${version}. Set NSH_BIN to the pinned CLI.`)
+  return command
+}
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const task = process.argv[2]
@@ -32,7 +44,6 @@ if (process.platform === 'darwin') {
   )
 }
 process.env.RUSTUP_TOOLCHAIN ??= '1.100.1'
-process.env.RUSTFLAGS = `${process.env.RUSTFLAGS || ''} --remap-path-prefix=${homedir()}=/builder`.trim()
 const run = (bin: string, ...args: string[]) => execFileSync(bin, args, { stdio: 'inherit' })
 const start = performance.now()
 const root = 'apps/desktop'
@@ -57,8 +68,6 @@ if (task === 'package' && (Boolean(identity) !== Boolean(profile) || (!prereleas
     'Stable DMGs require Developer ID and a notary profile. Only previews and release candidates allow ad hoc signatures.'
   )
 }
-// Python is only required for the distribution image, never for a local build.
-const python = task === 'package' ? dmgPython() : undefined
 mkdirSync(dir, { recursive: true })
 // Stage a complete signed bundle before replacing the one local application.
 const stage = mkdtempSync(join(dir, '.package-'))
@@ -70,8 +79,9 @@ try {
   const plist = join(contents, 'Info.plist')
   const engine = join(resources, 'engine')
   const helper = join(contents, 'Helpers/node')
-  run(
-    nsh,
+  // Only the distributed native host needs the developer path remapped.
+  const rustflags = `${process.env.RUSTFLAGS || ''} --remap-path-prefix=${homedir()}=/builder`.trim()
+  const args = [
     'package',
     // A bare `nsh run` uses Preview.tsx. Only the packaged entry uses the engine.
     join(root, 'App.tsx'),
@@ -82,8 +92,9 @@ try {
     '--icon',
     join(assets, version.includes('-rc.') ? 'icon-rc.png' : 'icon.png'),
     '-o',
-    stage
-  )
+    stage,
+  ]
+  execFileSync(nsh, args, { stdio: 'inherit', env: { ...process.env, RUSTFLAGS: rustflags } })
   run(process.execPath, 'packages/node_modules/typescript/bin/tsc', '-p', 'packages/tsconfig.build.json', '--outDir', engine)
   mkdirSync(dirname(helper), { recursive: true })
   copyFileSync(process.execPath, helper)
@@ -130,7 +141,7 @@ try {
   run('codesign', ...sign, '--entitlements', join(assets, 'Node.entitlements'), helper)
   run('codesign', ...sign, app)
   run('codesign', '--verify', '--strict', '--deep', app)
-  if (python !== undefined) {
+  if (task === 'package') {
     const dest = resolve('dist')
     mkdirSync(dest, { recursive: true })
     const dmg = join(dest, 'SkillShelf-macOS-arm64.dmg')
@@ -147,20 +158,7 @@ try {
       notarize(zip, app)
       run('spctl', '--assess', '--type', 'execute', '--verbose', app)
     }
-    run(
-      python,
-      '-I',
-      '-m',
-      'dmgbuild',
-      '-s',
-      'scripts/dmg-layout.py',
-      '-D',
-      `app=${app}`,
-      '-D',
-      `background=${join(assets, 'install.png')}`,
-      meta.name,
-      pending
-    )
+    createDmg(app, assets, pending)
     if (identity) {
       run('codesign', '--force', '--timestamp', '--sign', identity, pending)
       notarize(pending, pending)
@@ -175,7 +173,7 @@ try {
         pending
       )
     }
-    run('hdiutil', 'verify', '-quiet', pending)
+    verifyDmg(pending, basename(app))
     const sha = createHash('sha256').update(readFileSync(pending)).digest('hex')
     writeFileSync(pending + '.sha256', `${sha}  ${basename(dmg)}\n`)
     renameSync(pending, dmg)

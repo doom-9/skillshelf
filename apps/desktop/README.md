@@ -38,7 +38,7 @@ pnpm dev
 
 ## 本机构建
 
-使用 Apple 芯片 Mac、macOS 26 或更新版本、Xcode、Node 24.23.0、pnpm 12.29.0、Rust 1.100.1 和 [NSH 0.10.1](https://github.com/longbridge/nsh/releases/tag/v0.10.1)。Node 发行目录需包含 `LICENSE`。按[官方安装说明](https://nsh.dev/docs/installation)将完整的 NSH 发行包安装到 `~/.nsh`。脚本依次查找 `NSH_BIN` 指定的路径、`~/.nsh/bin/nsh` 和 `PATH` 中的 `nsh`，并检查版本。只有制作 DMG 才需要 Python，详见[打包说明](../../docs/release.md)。
+使用 Apple 芯片 Mac、macOS 26 或更新版本、Xcode、Node 24.23.0、pnpm 12.29.0、Rust 1.100.1 和 [NSH 0.10.1](https://github.com/longbridge/nsh/releases/tag/v0.10.1)。Node 发行目录需包含 `LICENSE`。按[官方安装说明](https://nsh.dev/docs/installation)将完整的 NSH 发行包安装到 `~/.nsh`。脚本依次查找 `NSH_BIN` 指定的路径、`~/.nsh/bin/nsh` 和 `PATH` 中的 `nsh`，并检查版本。制作 DMG 使用系统工具和单独编译的 Rust 布局工具，详见[打包说明](../../docs/release.md)。
 
 首次搭建请允许 pnpm 和 Cargo 下载依赖。通过 `rustup toolchain install 1.100.1 --profile minimal` 可以单独安装项目需要的 Rust 版本，无需切换系统默认值。显式设置的 `RUSTUP_TOOLCHAIN` 会覆盖项目默认版本。新工作区的 NSH 会生成 Rust 工作区和锁文件，即使本机有其他项目缓存，强制离线也可能解析失败。
 
@@ -53,7 +53,8 @@ make dev
 | `make setup` | 根据 `packages/pnpm-lock.yaml` 安装依赖，检查 NSH 和原生扩展 |
 | `make dev` | 构建并打开 `build/desktop/SkillShelf Preview.app`，读取本机技能库。再次运行时请求该应用正常退出，写入期间会拒绝退出 |
 | `make build` | 只构建完整应用。单独编译引擎用 `make core-build` |
-| `make package` | 构建完整应用，在 `dist/` 生成 DMG 和对应的 SHA-256 文件 |
+| `make package` | 构建应用和 DMG，回读卷图标、背景、图标位置和应用程序链接，验证后写入 `dist/` 并附 SHA-256 文件 |
+| `make verify-dmg` | 运行布局工具测试，核对校验文件，挂载映像并复制应用到临时目录进行隔离启动验收 |
 | `make typecheck` | 检查 NSH 工程、引擎、协议和 TypeScript 工程脚本 |
 | `make check` | 检查文档及类型，运行引擎、桌面状态、构建脚本和 NSH 测试 |
 | `make clean` | 清除测试截图、NSH 临时输出和 `packages/dist`。保留应用、DMG、依赖和原生编译缓存 |
