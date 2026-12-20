@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import { once } from 'node:events'
 import {
+  cpSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -9,6 +11,7 @@ import {
   readFileSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmSync,
   symlinkSync,
   utimesSync,
@@ -17,9 +20,10 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline'
+import { DatabaseSync } from 'node:sqlite'
 import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
-import type { Catalog, Receipt, Review } from '../../protocol/index.ts'
+import type { Catalog, DiscoveryDetail, Receipt, Review, StorageReport } from '../../protocol/index.ts'
 import { History } from '../install/history.ts'
 import { commit, planInstall } from '../install/transaction.ts'
 import { tree } from '../install/files.ts'
@@ -68,7 +72,7 @@ function fixture(t: TestContext) {
         globalThis.fetch=async(url)=>{
           if(new URL(url).hostname==='api.github.com')return new Response('{}',{status:403,headers:{'x-ratelimit-remaining':'0'}})
           if(String(url)!=='https://codeload.github.com/example/skills/tar.gz/HEAD')throw new Error('unexpected destination')
-          return new Response('---\\nname: select-products\\ndescription: test\\n---\\n')
+          return new Response('---\\nname: select-products\\ndescription: test\\n---\\n# Usage\\nRead a report.')
         }`),
         ]
       : offline
@@ -147,6 +151,260 @@ function fixture(t: TestContext) {
   }
   return { tmp, home, project, source, connect, skill }
 }
+
+const listing = { repository: 'example/skills', name: 'select-products' }
+
+test('inconsistent history cannot expose a restore backup to cleanup or allow an undo', async (t) => {
+  const f = fixture(t),
+    c = f.connect(),
+    history = new History(f.home)
+  f.skill()
+  await c.resolve()
+  const installed = await c.apply(await c.preview())
+  const removed = await c.confirm(await c.manage(installed, 'remove'))
+  const before = tree(history.backup(removed.id)).digest
+  const db = new DatabaseSync(history.path)
+  try {
+    db.prepare("UPDATE installs SET data=json_set(data, '$.receipt.status','undone') WHERE id=?").run(
+      removed.id
+    )
+  } finally {
+    db.close()
+  }
+  const usage = await c.ask<StorageReport>('storage.inspect')
+  assert.equal(usage.ticket, undefined)
+  assert.equal(usage.backups[0].state, 'unverified')
+  await assert.rejects(c.undoPreview(removed), /暂停/)
+  assert.equal(tree(history.backup(removed.id)).digest, before)
+  assert.ok(!existsSync(installed.folder))
+})
+
+test('an independent copy binds the scanned file, requires a new name, and never replaces another installation', async (t) => {
+  const f = fixture(t),
+    c = f.connect()
+  const folder = join(f.home, '.agents/skills/select-products'),
+    target = join(folder, 'SKILL.md')
+  f.skill(folder)
+  const alias = join(f.home, 'shared-link')
+  const link = () => symlinkSync(folder, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  link()
+  const bytes = readFileSync(target),
+    copyOf = {
+      target,
+      entries: [target, join(alias, 'SKILL.md')],
+      fingerprint: createHash('sha256').update(bytes).digest('hex'),
+    }
+  await c.resolve(folder)
+  await assert.rejects(c.preview({ copyOf }), /新名称/)
+  await assert.rejects(
+    c.preview({ copyOf: { ...copyOf, fingerprint: 'stale' }, rename: 'independent' }),
+    /重新扫描/
+  )
+  const selection = { copyOf, rename: 'independent' }
+  const linkPreview = await c.preview(selection)
+  rmSync(alias)
+  f.skill()
+  symlinkSync(f.source, alias, process.platform === 'win32' ? 'junction' : 'dir')
+  await assert.rejects(c.apply(linkPreview), /变更/)
+  await assert.rejects(c.preview(selection), /重新扫描/)
+  rmSync(alias)
+  link()
+  const review = await c.preview(selection)
+  assert.ok(review.warnings.some((w) => w.includes('独立副本')))
+  f.skill(folder, 'select-products', 'changed')
+  await assert.rejects(c.apply(review), /变更/)
+  await assert.rejects(c.preview(selection), /重新扫描/)
+  writeFileSync(target, bytes)
+  const installed = await c.apply(await c.preview(selection))
+  assert.match(readFileSync(join(installed.folder, 'SKILL.md'), 'utf8'), /name: independent/)
+  await c.resolve(folder)
+  await assert.rejects(c.preview(selection), /已有安装记录/)
+  await c.undo(installed)
+  assert.deepEqual(readFileSync(target), bytes)
+  assert.deepEqual(readdirSync(f.project), [])
+})
+
+test('recovery refuses a competing claim and a change between valid lock states after preview', async (t) => {
+  const f = fixture(t),
+    c = f.connect(false, '已写入来源记录'),
+    history = new History(f.home)
+  const lock = join(f.project, 'skills-lock.json'),
+    prior = '{"version":2,"skills":{}}'
+  writeFileSync(lock, prior)
+  f.skill()
+  await c.resolve()
+  await assert.rejects(c.apply(await c.preview()))
+  await c.interrupted()
+  const next = f.connect(),
+    record = (await next.history())[0]
+  const reviewed = await next.manage(record, 'recover')
+  writeFileSync(lock, prior)
+  await assert.rejects(next.confirm(reviewed), /重新预览/)
+  assert.ok(existsSync(record.folder))
+  const original = history.get(record.id),
+    stale = history.get(record.id)
+  const checkpoint = structuredClone(original)
+  history.claimRecovery(original)
+  assert.throws(() => history.claimRecovery(stale), /重新预览/)
+  await assert.rejects(next.manage(record, 'recover'), /其他窗口/)
+  history.save(checkpoint)
+  await next.confirm(await next.manage(record, 'recover'))
+  assert.equal(readFileSync(lock, 'utf8'), prior)
+  assert.ok(!existsSync(record.folder))
+})
+
+test('storage inspection creates no database and cleanup only removes verified backups after undo', async (t) => {
+  const f = fixture(t),
+    c = f.connect(),
+    history = new History(f.home)
+  const inspect = () => c.ask<StorageReport>('storage.inspect')
+  const empty = await inspect()
+  assert.equal(empty.backups.length, 0)
+  assert.equal(empty.ticket, undefined)
+  assert.ok(!existsSync(history.folder))
+  f.skill()
+  await c.resolve()
+  const original = await c.apply(await c.preview())
+  const removed = await c.confirm(await c.manage(original, 'remove'))
+  const protectedReport = await inspect()
+  assert.ok(protectedReport.databaseBytes > 0)
+  assert.equal(protectedReport.backups[0].state, 'protected')
+  assert.equal(protectedReport.ticket, undefined)
+  await assert.rejects(c.ask('storage.cleanup', { ticket: removed.id }), /重新检查/)
+  await c.undo(removed)
+  const before = tree(original.folder).digest
+  const obsolete = await inspect()
+  assert.equal(obsolete.backups[0].state, 'obsolete')
+  assert.equal(obsolete.backups[0].bytes, original.bytes)
+  const fresh = await inspect()
+  await assert.rejects(c.ask('storage.cleanup', { ticket: obsolete.ticket }), /重新检查/)
+  await assert.rejects(c.ask('storage.cleanup', { ticket: fresh.ticket }), /重新检查/)
+  const { ticket } = await inspect()
+  assert.deepEqual(await c.ask('storage.cleanup', { ticket }), { removed: 1 })
+  await assert.rejects(c.ask('storage.cleanup', { ticket }), /重新检查/)
+  assert.equal((await inspect()).backups.length, 0)
+  assert.equal((await c.history()).length, 2)
+  assert.equal(tree(original.folder).digest, before)
+  await c.undo(original)
+  assert.deepEqual(readdirSync(f.project), [])
+})
+
+test('storage protects replacement backups, modified directories and unknown links', async (t) => {
+  const f = fixture(t),
+    c = f.connect(),
+    history = new History(f.home)
+  f.skill()
+  await c.resolve()
+  const op = await c.apply(await c.preview())
+  f.skill(f.source, op.skill, 'second')
+  await c.resolve()
+  const second = await c.apply(await c.preview())
+  const report = await c.ask<StorageReport>('storage.inspect')
+  assert.equal(report.backups[0].state, 'protected')
+  assert.equal(report.ticket, undefined)
+  await c.undo(second)
+  const { ticket } = await c.ask<StorageReport>('storage.inspect')
+  assert.ok(ticket)
+  const file = join(history.backup(second.id), 'user-notes.txt')
+  writeFileSync(file, 'keep')
+  await assert.rejects(c.ask('storage.cleanup', { ticket }), /重新检查/)
+  symlinkSync(f.source, history.backup('a'.repeat(36)), process.platform === 'win32' ? 'junction' : 'dir')
+  const changed = await c.ask<StorageReport>('storage.inspect')
+  assert.equal(changed.ticket, undefined)
+  assert.deepEqual(
+    changed.backups.map((b) => b.state),
+    ['unverified', 'unverified']
+  )
+  assert.equal(readFileSync(file, 'utf8'), 'keep')
+  assert.ok(existsSync(join(f.source, 'SKILL.md')))
+  await c.undo(op)
+})
+
+test('storage revalidates the full cleanup list, directory identity and operation state', async (t) => {
+  const f = fixture(t),
+    c = f.connect(),
+    history = new History(f.home)
+  const inspect = () => c.ask<StorageReport>('storage.inspect')
+  f.skill()
+  await c.resolve()
+  const op = await c.apply(await c.preview())
+  for (let n = 0; n < 2; n++) {
+    const removed = await c.confirm(await c.manage(op, 'remove'))
+    await c.undo(removed)
+  }
+  const planned = await inspect()
+  assert.equal(planned.backups.length, 2)
+  const ids = planned.backups.map((b) => b.id).sort()
+  const path = history.backup(ids[1])
+  const saved = join(f.tmp, 'original')
+  renameSync(path, saved)
+  cpSync(saved, path, { recursive: true })
+  assert.equal(tree(saved).digest, tree(path).digest)
+  await assert.rejects(c.ask('storage.cleanup', { ticket: planned.ticket }), /重新检查/)
+  assert.ok(ids.every((id) => existsSync(history.backup(id))))
+  const { ticket } = await inspect()
+  const latest = history.get(ids[1])
+  latest.receipt.status = 'removed'
+  history.save(latest)
+  await assert.rejects(c.ask('storage.cleanup', { ticket }), /重新检查/)
+  assert.ok(ids.every((id) => existsSync(history.backup(id))))
+  latest.receipt.status = 'failed'
+  history.save(latest)
+  const fresh = await inspect()
+  assert.deepEqual(await c.ask('storage.cleanup', { ticket: fresh.ticket }), { removed: 2 })
+  assert.equal((await inspect()).backups.length, 0)
+  await c.undo(op)
+})
+
+test('discovery inspects the exact source in isolation, previews, installs, prevents replacement and undoes', async (t) => {
+  const f = fixture(t),
+    c = f.connect('limited')
+  const inspect = () => c.ask<DiscoveryDetail>('market.inspect', listing)
+  const detail = await inspect()
+  assert.equal(detail.instructions, '# Usage\nRead a report.')
+  assert.equal(detail.description, 'test')
+  assert.equal(detail.repository, listing.repository)
+  assert.deepEqual(readdirSync(f.project), [])
+  assert.deepEqual(await c.history(), [])
+  const params = { ...listing, discoveryDigest: detail.digest }
+  await assert.rejects(c.preview(), /过期/)
+  await assert.rejects(c.preview({ ...params, discoveryDigest: 'changed' }), /过期/)
+  await assert.rejects(c.preview({ ...params, name: 'other' }), /过期/)
+  await assert.rejects(c.preview({ ...params, repository: 'other/skills' }), /过期/)
+  const plan = await c.preview(params)
+  assert.equal(plan.digest, detail.digest)
+  assert.deepEqual(readdirSync(f.project), [])
+  const record = await c.apply(plan)
+  assert.equal(record.source, listing.repository)
+  assert.equal(record.sourceName, listing.name)
+  assert.equal(record.kind, 'github')
+  await inspect()
+  await assert.rejects(c.preview(params), /已有技能/)
+  await c.ask('source.discard')
+  await c.undo(record)
+  assert.deepEqual(readdirSync(f.project), [])
+})
+
+test('discovery fails closed on moved skills and discarded previews, and preserves renamed origins', async (t) => {
+  const f = fixture(t),
+    c = f.connect('limited')
+  await assert.rejects(c.ask('market.inspect', { ...listing, repository: '../local' }), /无效/)
+  await assert.rejects(c.ask('market.inspect', { ...listing, name: 'other' }), /改名/)
+  await assert.rejects(c.preview(), /过期/)
+  const detail = await c.ask<DiscoveryDetail>('market.inspect', listing)
+  const params = { ...listing, discoveryDigest: detail.digest, rename: 'my-report', pair: false }
+  const plan = await c.preview(params)
+  await c.ask('source.discard')
+  await assert.rejects(c.apply(plan), /失效/)
+  await assert.rejects(c.preview(params), /过期/)
+  await c.ask('market.inspect', listing)
+  const record = await c.apply(await c.preview(params))
+  assert.equal(record.skill, 'my-report')
+  assert.equal(record.sourceName, listing.name)
+  assert.deepEqual(record.tools, ['Claude Code'])
+  await c.undo(record)
+  assert.deepEqual(readdirSync(f.project), [])
+})
 
 test('public GitHub archive fallback retains repository provenance when API requests are rate limited', async (t) => {
   const f = fixture(t),
@@ -326,6 +584,14 @@ test('T12 · restart during replacement, removal and undo restores the exact pre
     else await assert.rejects(child.undo(op), /exited/)
     await child.interrupted()
     const entry = (await c.history()).find((r) => ['applying', 'undoing'].includes(r.status))!
+    const usage = await c.ask<StorageReport>('storage.inspect')
+    if (method !== 'undo') {
+      assert.equal(usage.backups.find((b) => b.id === entry.id)?.state, 'protected')
+    }
+    if (usage.ticket) {
+      await c.ask('storage.cleanup', { ticket: usage.ticket })
+      if (method !== 'undo') assert.ok(existsSync(new History(f.home).backup(entry.id)))
+    }
     await c.confirm(await c.manage(entry, 'recover'))
     assert.deepEqual(readFileSync(join(op.folder, 'SKILL.md')), original)
     assert.deepEqual(readFileSync(op.lock), lock)

@@ -36,6 +36,33 @@ export interface Operation {
   journal?: Journal
 }
 
+const invalidHistory = '无法读取操作记录，维护功能已暂停。'
+
+function readReceipt(row: Record<string, unknown>): Receipt {
+  const value = JSON.parse(String(row.summary)) as Receipt
+  guard(
+    value &&
+      value.id === row.id &&
+      value.status === row.status &&
+      value.folder === row.folder &&
+      [
+        value.id,
+        value.status,
+        value.folder,
+        value.skill,
+        value.source,
+        value.created,
+        value.message,
+        value.kind,
+      ].every((s) => typeof s === 'string') &&
+      typeof value.replacing === 'boolean' &&
+      Array.isArray(value.tools) &&
+      value.tools.every((tool) => ['OpenCode', 'Codex', 'Claude Code'].includes(tool)),
+    invalidHistory
+  )
+  return value
+}
+
 /** Receipts and lock backups are private to SkillShelf. No DB on browse/preview/cancel. */
 export class History {
   readonly folder: string
@@ -80,9 +107,9 @@ export class History {
     return (
       this.database(false, (db) =>
         db
-          .prepare('SELECT summary FROM installs ORDER BY rowid DESC')
+          .prepare('SELECT id, status, folder, summary FROM installs ORDER BY rowid DESC')
           .all()
-          .map((row) => JSON.parse(String(row.summary)))
+          .map(readReceipt)
       ) ?? []
     )
   }
@@ -109,8 +136,19 @@ export class History {
   }
   get(id: string): Operation {
     const op = this.database(false, (db) => {
-      const row = db.prepare('SELECT data FROM installs WHERE id=?').get(id)
-      return row ? (JSON.parse(String(row.data)) as Operation) : undefined
+      const row = db.prepare('SELECT id, status, folder, summary, data FROM installs WHERE id=?').get(id)
+      if (!row) return undefined
+      const operation = JSON.parse(String(row.data)) as Operation
+      const receipt = readReceipt(row)
+      guard(
+        operation?.receipt?.id === receipt.id &&
+          operation.receipt.status === receipt.status &&
+          operation.receipt.folder === receipt.folder &&
+          operation.receipt.skill === receipt.skill &&
+          operation.receipt.lock === receipt.lock,
+        invalidHistory
+      )
+      return operation
     })
     guard(op && op.receipt.id === id, '未找到对应的操作记录。')
     return op
@@ -135,6 +173,20 @@ export class History {
         )
         .get(lock)
       return row ? JSON.parse(String(row.data)) : undefined
+    })
+  }
+  // Claim the exact reviewed checkpoint so two windows cannot both start a recovery.
+  claimRecovery(op: Operation) {
+    const previous = JSON.stringify(op)
+    guard(op.journal, '记录中缺少可核对的恢复信息，请保留文件并手动核对。')
+    op.journal.owner = process.pid
+    this.database(true, (db) => {
+      const result = db
+        .prepare(
+          `UPDATE installs SET data=? WHERE id=? AND data=? AND status IN ('partial','applying','undoing')`
+        )
+        .run(JSON.stringify(op), op.receipt.id, previous)
+      guard(result.changes === 1, '操作记录已变化，请重新预览。')
     })
   }
   save(op: Operation, start?: { expected?: string }) {

@@ -12,7 +12,10 @@ import {
 } from 'node:fs'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
 import { parseDocument } from 'yaml'
+import { LabError } from '../protocol/index.ts'
 import type {
+  ComparisonRequest,
+  SourceComparison,
   Entry,
   Library,
   LibraryItem,
@@ -62,26 +65,38 @@ function errorText(error: unknown): string {
   }
 }
 
-function metadata(target: string): Omit<SkillFile, 'entries'> {
-  const empty = { target, name: '', description: '' }
-  if (!statSync(target).isFile()) return { ...empty, issue: '技能入口不是普通文件' }
+function readSkill(target: string) {
+  if (!statSync(target).isFile()) throw new LabError('技能入口不是普通文件')
   const fd = openSync(target, 'r')
   try {
     const stats = fstatSync(fd)
-    if (!stats.isFile() || stats.size > maxBytes)
-      return { ...empty, issue: '文件超过 1 MB 或无法安全读取' }
+    if (!stats.isFile() || stats.size > maxBytes) throw new LabError('文件超过 1 MB 或无法安全读取')
     const bytes = Buffer.alloc(stats.size)
     let at = 0
     while (at < bytes.length) {
       const n = readSync(fd, bytes, at, bytes.length - at, at)
-      if (!n) return { ...empty, issue: '文件正在变更，请重新扫描' }
+      if (!n) throw new LabError('文件正在变更，请重新扫描')
       at += n
     }
-    const fingerprint = createHash('sha256').update(bytes).digest('hex')
-    const text = bytes
-      .toString('utf8')
-      .replace(/^\uFEFF/, '')
-      .replaceAll('\r\n', '\n')
+    const after = fstatSync(fd)
+    if (stats.size !== after.size || stats.mtimeMs !== after.mtimeMs)
+      throw new LabError('文件正在变更，请重新扫描')
+    return {
+      fingerprint: createHash('sha256').update(bytes).digest('hex'),
+      text: bytes
+        .toString('utf8')
+        .replace(/^\uFEFF/, '')
+        .replaceAll('\r\n', '\n'),
+    }
+  } finally {
+    closeSync(fd)
+  }
+}
+
+function metadata(target: string): Omit<SkillFile, 'entries'> {
+  const empty = { target, name: '', description: '' }
+  try {
+    const { text, fingerprint } = readSkill(target)
     const front = /^---[ \t]*\n([\s\S]*?)^---[ \t]*$/m.exec(text)
     let name = '',
       description = '',
@@ -105,9 +120,66 @@ function metadata(target: string): Omit<SkillFile, 'entries'> {
     }
     if (!description && !issue) issue = '缺少技能说明，部分工具可能不会自动发现'
     return { target, name, description, fingerprint, issue }
-  } finally {
-    closeSync(fd)
+  } catch (error) {
+    return { ...empty, issue: error instanceof LabError ? error.message : errorText(error) }
   }
+}
+
+// Compare full bytes, but return only a bounded excerpt around the first different line.
+// The regular scan never sends file bodies over the pipe.
+export function compareSources(
+  library: Library | undefined,
+  params: ComparisonRequest['params']
+): SourceComparison {
+  const stale = new LabError('来源已变化或无法核对，请关闭窗口重新扫描。')
+  const item = library?.items.find((row) => row.id === params?.item)
+  if (
+    !item ||
+    !Array.isArray(params.indices) ||
+    params.indices.length !== 2 ||
+    params.indices[0] === params.indices[1] ||
+    !Array.isArray(params.fingerprints) ||
+    params.fingerprints.length !== 2
+  )
+    throw stale
+  const texts = params.indices.map((index, i) => {
+    const file = Number.isSafeInteger(index) && item.files[index]
+    if (!file || !file.fingerprint || file.fingerprint !== params.fingerprints[i]) throw stale
+    try {
+      if (!file.entries.every((e) => realpathSync(e.path) === file.target)) throw stale
+      const content = readSkill(file.target)
+      if (content.fingerprint !== file.fingerprint) throw stale
+      return content.text
+    } catch {
+      throw stale
+    }
+  })
+  const identical = params.fingerprints[0] === params.fingerprints[1]
+  const [a, b] = texts
+  let offset = 0,
+    line = 1
+  while (offset < Math.min(a.length, b.length) && a[offset] === b[offset]) {
+    if (a[offset] === '\n') line++
+    offset++
+  }
+  const firstDifference = a === b ? undefined : line
+  const sides = texts.map((text) => {
+    const center = firstDifference ? offset : 0
+    let start = center ? text.lastIndexOf('\n', center - 1) + 1 : 0
+    for (let n = 0; n < 3 && start > 0; n++) start = start < 2 ? 0 : text.lastIndexOf('\n', start - 2) + 1
+    start = Math.max(start, center - 4000)
+    if (start && /[\uDC00-\uDFFF]/.test(text[start])) start--
+    let end = Math.min(start + 24000, text.length)
+    if (end < text.length && /[\uDC00-\uDFFF]/.test(text[end])) end--
+    const count = (s: string) => 1 + (s.match(/\n/g)?.length ?? 0)
+    return {
+      text: text.slice(start, end),
+      line: count(text.slice(0, start)),
+      total: count(text),
+      truncated: start > 0 || end < text.length,
+    }
+  })
+  return { identical, firstDifference, sides }
 }
 
 function targets(root: Root, nested: boolean, flat: boolean): Tool[] {
@@ -196,6 +268,13 @@ function visibility(tool: Tool, values: Candidate[], files: SkillFile[]): Visibi
   const uncertain = (reason: string): Visibility => ({ tool, state: 'unknown', reason })
   if (candidates.every((c) => !c.file.fingerprint))
     return { tool, state: 'unavailable', reason: '未找到可读取的入口' }
+  if (
+    tool === 'Codex' &&
+    candidates.every((c) => c.file.fingerprint && !c.file.issue && c.file.name) &&
+    new Set(candidates.map((c) => c.file.name)).size === 1 &&
+    new Set(candidates.map(sourceOf)).size > 1
+  )
+    return { tool, state: 'multiple', reason: 'Codex 可同时列出这些同名技能，请按路径区分。' }
   if (new Set(candidates.map((c) => c.key)).size > 1)
     return uncertain('同一文件使用多个名称，请核对实际调用名')
   if (tool === 'OpenCode') {
@@ -251,6 +330,7 @@ function group(values: Candidate[], project?: string): LibraryItem[] {
   const keyOf = (v: Candidate) => [
     'id:' + v.key,
     ...(v.file.fingerprint ? ['file:' + v.file.target] : []),
+    ...(v.entry.tools.includes('Codex') && v.file.name ? ['codex:' + v.file.name] : []),
   ]
   for (const item of values) {
     const ids = keyOf(item)
@@ -293,10 +373,10 @@ function group(values: Candidate[], project?: string): LibraryItem[] {
         ? 'problem'
         : files.length > 1
         ? 'duplicate'
-        : rows.length > 1 || routes.filter((r) => r.state === 'expected').length > 1
-        ? 'shared'
         : routes.some((r) => r.state === 'unknown')
         ? 'problem'
+        : rows.length > 1 || routes.filter((r) => r.state === 'expected').length > 1
+        ? 'shared'
         : 'normal'
     items.push({
       id: JSON.stringify([project ?? '', skillID]),

@@ -1,7 +1,8 @@
 import { createInterface } from 'node:readline'
-import { realpathSync } from 'node:fs'
-import { isAbsolute } from 'node:path'
-import { LabError, type InstallerRequest } from '../../protocol/index.ts'
+import { createHash } from 'node:crypto'
+import { readFileSync, realpathSync } from 'node:fs'
+import { isAbsolute, join } from 'node:path'
+import { LabError, type DiscoveryDetail, type InstallerRequest } from '../../protocol/index.ts'
 import { createSources } from './source.ts'
 import { guard } from './files.ts'
 import { History } from './history.ts'
@@ -9,6 +10,7 @@ import { commit, planInstall, type Plan } from './transaction.ts'
 import { planMaintenance } from './maintenance.ts'
 import { planRecovery, recover } from './recovery.ts'
 import { checkUpdate, previewUpdate } from './updates.ts'
+import { cleanStorage, inspectStorage, type Cleanup } from './storage.ts'
 
 const context = {
   home: realpathSync(process.env.HOME!),
@@ -20,6 +22,8 @@ const history = new History(context.home)
 const sources = createSources()
 const input = createInterface({ input: process.stdin, crlfDelay: Infinity })
 let pending: Plan | ReturnType<typeof planRecovery> | undefined
+let inspected: DiscoveryDetail | undefined
+let cleanup: Cleanup | undefined
 
 function scope(projects: string[] = []) {
   guard(
@@ -30,10 +34,28 @@ function scope(projects: string[] = []) {
 }
 
 async function dispatch(request: InstallerRequest) {
+  const previous = cleanup
+  cleanup = undefined
+  if (request.method === 'storage.inspect') {
+    const snapshot = inspectStorage(history)
+    cleanup = snapshot.cleanup
+    return snapshot.report
+  }
+  if (request.method === 'storage.cleanup') return cleanStorage(history, previous, request.params?.ticket)
   if (request.method === 'history.list') return { receipts: history.list(), checks: history.checks() }
   const last = pending
   pending = undefined
+  if (request.method !== 'install.preview' && request.method !== 'install.apply') inspected = undefined
   switch (request.method) {
+    case 'market.inspect': {
+      try {
+        inspected = await sources.inspect(request.params.repository, request.params.name)
+        return inspected
+      } catch (error) {
+        await sources.clear()
+        throw error
+      }
+    }
     case 'source.resolve':
       return sources.load(request.params)
     case 'source.discard':
@@ -54,8 +76,51 @@ async function dispatch(request: InstallerRequest) {
       } else
         guard(selection.scope === 'global' && selection.project === undefined, '请明确选择全局或项目。')
       const targets = scope(selection.projects)
-      const prepared = await sources.prepare(selection)
-      pending = planInstall(targets, history, selection, prepared)
+      const listing = inspected
+      if (listing || selection.discoveryDigest !== undefined || selection.repository !== undefined) {
+        guard(
+          listing &&
+            selection.name === listing.name &&
+            selection.repository === listing.repository &&
+            selection.discoveryDigest === listing.digest,
+          '技能详情已过期，请重新打开。'
+        )
+      }
+      const original = await sources.prepare(listing ? { ...selection, rename: undefined } : selection)
+      if (listing)
+        guard(
+          original.source === listing.repository && original.content.digest === listing.digest,
+          '查看详情后技能内容已变化，请重新打开详情。'
+        )
+      const prepared = listing && selection.rename?.trim() ? await sources.prepare(selection) : original
+      if (selection.copyOf !== undefined) {
+        const ref = selection.copyOf
+        guard(
+          !listing &&
+            ref &&
+            prepared.local &&
+            prepared.kind === 'local' &&
+            selection.rename?.trim() &&
+            prepared.id !== selection.name &&
+            join(prepared.local.path, 'SKILL.md') === ref.target &&
+            Array.isArray(ref.entries) &&
+            ref.entries.length > 0 &&
+            ref.entries.every(
+              (path) => typeof path === 'string' && isAbsolute(path) && realpathSync(path) === ref.target
+            ) &&
+            realpathSync(ref.target) === ref.target &&
+            createHash('sha256').update(readFileSync(ref.target)).digest('hex') === ref.fingerprint,
+          '原技能已变化或名称未更改。请重新扫描并为副本取新名称。'
+        )
+        prepared.local.entries = ref.entries
+      }
+      const plan = planInstall(targets, history, selection, prepared)
+      if (selection.copyOf) {
+        guard(!plan.review.replacing, '这个名称已有安装记录。请为副本取一个新名称。')
+        plan.review.warnings.push('将安装独立副本，后续修改不会同步。原有同名入口会保留。')
+      }
+      if (listing) guard(!plan.review.replacing, '安装位置已有技能，请前往“可用更新”或更换安装名称。')
+      pending = plan
       return pending.review
     }
     case 'update.check':
@@ -98,7 +163,10 @@ async function dispatch(request: InstallerRequest) {
       )
       if (!('undo' in last)) return recover(last, history)
       const receipt = commit(last, history)
-      if (!last.undo) await sources.clear().catch(() => {})
+      if (!last.undo) {
+        inspected = undefined
+        await sources.clear().catch(() => {})
+      }
       return receipt
     }
     default:

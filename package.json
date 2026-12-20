@@ -1,21 +1,37 @@
 {
   "name": "skillshelf",
-  "version": "0.5.0-preview.1",
+  "version": "1.0.0-rc.2",
   "license": "MIT",
   "repository": "github:doom-9/skillshelf",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.29.0",
-  "engines": { "node": "24.23.0" },
-  "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "node --test packages/core/test/engine.test.ts packages/core/test/library.test.ts packages/core/test/install.test.ts packages/core/test/maintenance.test.ts",
-    "build:mac": "node scripts/build-mac.mjs",
-    "verify:mac": "node scripts/verify-mac.mjs",
-    "package:mac": "node scripts/package-mac.mjs",
-    "verify:dmg": "node scripts/verify-dmg.mjs"
+  "engines": {
+    "node": "24.23.0"
   },
-  "dependencies": { "skills": "1.11.0", "yaml": "2.9.1" },
+  "scripts": {
+    "dev": "node scripts/desktop.mjs dev",
+    "build": "node scripts/desktop.mjs build",
+    "clean": "node scripts/clean.mjs",
+    "docs:sync": "node scripts/handoff.mjs --write",
+    "docs:check": "node scripts/handoff.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test packages/core/test/*.test.ts scripts/*.test.mjs",
+    "build:mac": "node scripts/desktop.mjs build",
+    "verify:mac": "node scripts/verify-desktop.mjs",
+    "verify:clients": "node scripts/verify-clients.mjs",
+    "verify:upgrade": "node scripts/verify-upgrade.mjs",
+    "package:mac": "node scripts/desktop.mjs package",
+    "verify:dmg": "node scripts/verify-desktop.mjs --dmg",
+    "desktop": "node scripts/desktop.mjs",
+    "build:desktop": "node scripts/desktop.mjs build",
+    "package:desktop": "node scripts/desktop.mjs package",
+    "verify:desktop": "node scripts/verify-desktop.mjs"
+  },
+  "dependencies": {
+    "skills": "1.11.0",
+    "yaml": "2.9.1"
+  },
   "devDependencies": {
     "@types/node": "24.10.1",
     "typescript": "5.9.3"

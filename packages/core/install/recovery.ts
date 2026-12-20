@@ -2,7 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { renameSync, rmSync, unlinkSync } from 'node:fs'
 import { dirname, join, sep } from 'node:path'
 import { type Review } from '../../protocol/index.ts'
-import { changed, guard, identity, parents, prune, readLock, stat, tree, writeLock } from './files.ts'
+import {
+  changed,
+  guard,
+  identity,
+  lockMetadata,
+  parents,
+  prune,
+  readLock,
+  stat,
+  tree,
+  writeLock,
+} from './files.ts'
 import type { History } from './history.ts'
 import { current } from './maintenance.ts'
 import {
@@ -102,7 +113,9 @@ export function planRecovery(context: Context, history: History, id: string) {
   progress.push(lock === j.from ? '来源记录无需更改' : '将还原原来的来源记录')
   if (staged) progress.push('将清理已核对的暂存副本')
   const stamp = JSON.stringify([
-    j,
+    op,
+    lock === j.from,
+    lockMetadata(r.lock),
     roots,
     paths.map(identity),
     identity(stage),
@@ -143,8 +156,7 @@ export function recover(plan: ReturnType<typeof planRecovery>, history: History)
   const j = op.journal!,
     r = op.receipt
   // Persist ownership before touching the project. Each step can be retried after another interruption.
-  j.owner = process.pid
-  history.save(op)
+  history.claimRecovery(op)
   if (link && linked && !j.beforeLink) {
     checkLink(link, r.folder)
     unlinkSync(link)

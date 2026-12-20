@@ -9,5 +9,6 @@ SkillShelf 的 [MIT 许可证](LICENSE) 适用于本项目的原创代码。Mac 
 | [nostics](https://github.com/vercel-labs/nostics) | 1.4.0 | MIT，见 `engine/node_modules/nostics/LICENSE` |
 | [tar](https://github.com/isaacs/node-tar) | 8.1.9 | Blue Oak Model License 1.0.0，见 `engine/node_modules/tar/LICENSE.md` |
 | [yaml](https://github.com/eemeli/yaml) | 2.9.1 | ISC，见 `engine/node_modules/yaml/LICENSE` |
+| [Native Shell](https://github.com/longbridge/nsh)（SkillShelf Preview） | 0.10.1 | Apache-2.0，见 `NSH-LICENSE-APACHE.txt`。Rust 依赖清单和随 crate 提供的许可见 `Rust-NOTICES.txt` |
 
 本项目与 Apple、OpenAI、Anthropic、OpenCode 和 Vercel 无官方隶属关系。产品名称归各权利人所有。用户自行下载的技能遵循各自来源的许可。

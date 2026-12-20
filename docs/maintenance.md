@@ -43,19 +43,10 @@
 
 ## 开发机复验
 
-在 Apple 芯片、macOS 27.3、Swift 6.4.4、Node.js 24.23.0 和 `skills` 1.11.0 上运行。使用单独的构建目录保留上一版本。
+初版在 Apple 芯片、macOS 27.3、Node.js 24.23.0 和 `skills` 1.11.0 上运行。当前测试见[桌面客户端说明](../apps/desktop/README.md)。
 
-```sh
-pnpm typecheck
-pnpm test
-pnpm build:mac --versioned
-pnpm verify:mac --versioned
-pnpm verify:mac --versioned --capture --online
-codesign --verify --deep --strict build/0.4.0/SkillShelf.app
-```
+当时将应用复制到含中文和空格的临时目录，清空 `PATH` 并隔离主目录。使用模拟旧版和本地编辑样例，与真实公开仓库 `vercel-labs/agent-skills` 的 `web-design-guidelines` 比对。
 
-测试会把应用包复制到含中文和空格的临时目录，清空 `PATH` 并隔离主目录。`--online` 使用模拟旧版和本地编辑样例，与真实公开仓库 `vercel-labs/agent-skills` 的 `web-design-guidelines` 比对。`--capture` 只保存测试应用自身的窗口。普通运行不截屏。
-
-39 组自动化测试、两种原生验收、类型检查、Swift 格式检查和临时签名完整性校验均通过。撤销后逐项比对隔离样例中的文件内容、权限、文件修改时间及链接目标。若需合并其他技能后来新增的来源记录，合并结果按新文件处理。只有完整恢复原锁文件时才会复用保存的文件修改时间。
+39 组自动化测试、两种原生验收、类型检查和临时签名完整性校验均通过。撤销后逐项比对隔离样例中的文件内容、权限、文件修改时间及链接目标。若需合并其他技能后来新增的来源记录，合并结果按新文件处理。只有完整恢复原锁文件时才会复用保存的文件修改时间。
 
 独立干净 Mac、macOS 26 实机、Windows 11、三个 AI 客户端实际加载和发布公证仍待验证。中断测试采用进程退出和故障注入，未模拟物理断电或磁盘损坏。

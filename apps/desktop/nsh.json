@@ -1,0 +1,25 @@
+{
+  "name": "SkillShelf Preview",
+  "id": "io.github.doom-9.SkillShelf.preview",
+  "version": "1.0.0",
+  "build": 101,
+  "singleInstance": true,
+  "window": {
+    "title": "SkillShelf Preview",
+    "titleBar": { "style": "hidden", "height": 52 },
+    "defaultSize": { "width": 1250, "height": 780 },
+    "minSize": { "width": 975, "height": 615 },
+    "backdrop": "sidebar",
+    "restoreBounds": true
+  },
+  "capabilities": {
+    "application": true,
+    "network": { "hosts": ["api.github.com"] },
+    "openUrl": { "schemes": ["https"] }
+  },
+  "dependencies": {
+    "skillshelf-native": {
+      "path": "ext/skillshelf-native"
+    }
+  }
+}

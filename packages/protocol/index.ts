@@ -31,8 +31,19 @@ export interface Info {
 
 export class LabError extends Error {}
 
-// A library process accepts only this read operation. It has no installation target.
+// Comparison indexes reference a previous scan. The caller cannot supply arbitrary file paths.
 export const scanMethod = 'library.scan'
+export interface ComparisonRequest {
+  jsonrpc: '2.0'
+  id: number
+  method: 'library.compare'
+  params: { item: string; indices: [number, number]; fingerprints: [string, string] }
+}
+export interface SourceComparison {
+  identical: boolean
+  firstDifference?: number
+  sides: { text: string; line: number; total: number; truncated: boolean }[]
+}
 export interface ScanRequest {
   jsonrpc: '2.0'
   id: number
@@ -80,6 +91,33 @@ export interface Library {
   notices: Notice[]
 }
 
+export interface DiscoveryHit {
+  name: string
+  repository: string
+  installs?: number
+  rank?: number
+  period?: '24h'
+  summary?: string
+  partial: boolean
+}
+export interface DiscoveryDetail {
+  name: string
+  repository: string
+  description: string
+  path: string
+  instructions: string
+  truncated: boolean
+  count: number
+  bytes: number
+  digest: string
+}
+export type SearchRequest = {
+  jsonrpc: '2.0'
+  id: number
+} & (
+  | { method: 'market.search'; params: { query: string } }
+  | { method: 'market.browse'; params: { feed: string } }
+)
 export interface ImportSource {
   kind: 'local' | 'github'
   location: string
@@ -88,6 +126,9 @@ export interface Catalog extends ImportSource {
   choices: { name: string; description: string; path: string; ambiguous: boolean }[]
 }
 export interface Selection {
+  copyOf?: { target: string; fingerprint: string; entries: string[] }
+  discoveryDigest?: string
+  repository?: string
   scope: 'global' | 'project'
   projects?: string[]
   name: string
@@ -141,7 +182,22 @@ export interface Receipt extends Placement {
   status: 'applying' | 'installed' | 'undoing' | 'undone' | 'failed' | 'partial' | 'removed'
   message: string
 }
+export interface StorageReport {
+  backups: {
+    id: string
+    skill: string
+    created: string
+    bytes: number
+    state: 'protected' | 'obsolete' | 'unverified'
+  }[]
+  databaseBytes: number
+  folder: string
+  ticket?: string
+}
 export type InstallerRequest =
+  | { method: 'storage.inspect' }
+  | { method: 'storage.cleanup'; params: { ticket: string } }
+  | { method: 'market.inspect'; params: Pick<DiscoveryHit, 'name' | 'repository'> }
   | { method: 'source.resolve'; params: ImportSource }
   | { method: 'source.discard' | 'history.list' }
   | { method: 'install.preview'; params: Selection }

@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "packages": [
+    {
+      "name": "skillshelf-native",
+      "version": "0.1.0",
+      "path": "ext/skillshelf-native",
+      "module": "skillshelf-native"
+    }
+  ]
+}

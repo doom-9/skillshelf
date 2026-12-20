@@ -1,21 +1,30 @@
 import { createInterface } from 'node:readline'
 import { isAbsolute } from 'node:path'
-import { LabError, methods, scanMethod, type Request, type ScanRequest } from '../protocol/index.ts'
+import {
+  LabError,
+  methods,
+  scanMethod,
+  type Request,
+  type ScanRequest,
+  type ComparisonRequest,
+  type Library,
+} from '../protocol/index.ts'
 import { startLab } from './lab.ts'
-import { scanLibrary } from './library.ts'
+import { compareSources, scanLibrary } from './library.ts'
 import { History } from './install/history.ts'
 import { realpathSync } from 'node:fs'
 
 const input = createInterface({ input: process.stdin, crlfDelay: Infinity })
 const readOnly = process.argv.includes('--library')
 let engine: Awaited<ReturnType<typeof startLab>> | undefined
+let scanned: Library | undefined
 function reply(id: number | null, payload: unknown) {
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, ...(payload as object) }) + '\n')
 }
 
 // One request is processed at a time, so a scan cannot observe a half-applied install.
 for await (const line of input) {
-  let request: Request | ScanRequest
+  let request: Request | ScanRequest | ComparisonRequest
   try {
     request = JSON.parse(line)
   } catch {
@@ -26,7 +35,18 @@ for await (const line of input) {
     reply(null, { error: { code: -32600, message: '请求格式错误。' } })
     continue
   }
+  if (request.method === 'library.compare') {
+    try {
+      reply(request.id, { result: compareSources(scanned, request.params) })
+    } catch {
+      reply(request.id, {
+        error: { code: -32001, message: '来源已变化或无法核对，请关闭窗口重新扫描。' },
+      })
+    }
+    continue
+  }
   if (request.method === scanMethod) {
+    scanned = undefined
     if (!readOnly) {
       reply(request.id, { error: { code: -32601, message: '此进程仅负责隔离测试。' } })
       continue
@@ -49,6 +69,7 @@ for await (const line of input) {
     }
     try {
       const library = scanLibrary({ home, projects, configHome, codexHome, claudeHome })
+      scanned = library
       const history = new History(realpathSync(home))
       try {
         reply(request.id, { result: { ...library, receipts: history.list(), checks: history.checks() } })

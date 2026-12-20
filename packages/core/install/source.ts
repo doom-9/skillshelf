@@ -1,8 +1,14 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { SkillSource } from 'skills'
-import { LabError, type Catalog, type ImportSource, type Selection } from '../../protocol/index.ts'
+import {
+  LabError,
+  type Catalog,
+  type DiscoveryDetail,
+  type ImportSource,
+  type Selection,
+} from '../../protocol/index.ts'
 import { guard, parseLock, readLock, stat, tree } from './files.ts'
 
 function github(raw: string) {
@@ -23,12 +29,22 @@ export function validID(value: string) {
   )
 }
 
+export function validListing(repository: string, name: string) {
+  return (
+    typeof repository === 'string' &&
+    typeof name === 'string' &&
+    validID(name) &&
+    /^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(repository) &&
+    !/\/(?:\.|\.\.)$|\.git$/i.test(repository)
+  )
+}
+
 export interface Prepared {
   id: string
   kind: ImportSource['kind']
   source: string
   folder: string
-  local?: { path: string; digest: string }
+  local?: { path: string; digest: string; entries?: string[] }
   entry: Record<string, unknown>
   content: ReturnType<typeof tree>
 }
@@ -193,8 +209,34 @@ export function createSources() {
     guard(stat(join(folder, 'SKILL.md'))!.size <= 1024 * 1024, 'SKILL.md 超过技能库的 1 MB 读取上限。')
     return { id, kind, source: location, folder, entry, content, local }
   }
+  // Read the exact skill from the SDK's private copy. Never run or render remote code.
+  async function inspect(repository: string, name: string): Promise<DiscoveryDetail> {
+    guard(validListing(repository, name), '技能或仓库地址无效，请重新搜索。')
+    const response = await load({ kind: 'github', location: repository })
+    const matches = response.choices.filter((c) => c.name === name)
+    guard(
+      matches.length === 1 && !matches[0].ambiguous,
+      '仓库中的技能已改名、移除或存在同名项，无法确认来源。请重新搜索。'
+    )
+    const staged = await prepare({ scope: 'project', project, pair: true, claude: false, name })
+    const raw = readFileSync(join(staged.folder, 'SKILL.md'), 'utf8')
+    const body = raw.replace(/^\uFEFF?---\s*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '').trim()
+    const characters = [...body]
+    return {
+      repository,
+      name,
+      description: matches[0].description,
+      path: matches[0].path,
+      instructions: characters.slice(0, 24000).join(''),
+      truncated: characters.length > 24000,
+      count: staged.content.files.length,
+      bytes: staged.content.bytes,
+      digest: staged.content.digest,
+    }
+  }
   return {
     load,
+    inspect,
     prepare,
     clear,
     async close() {

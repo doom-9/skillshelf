@@ -18,7 +18,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { scanLibrary } from '../library.ts'
+import { compareSources, scanLibrary } from '../library.ts'
 
 function setup(t: TestContext) {
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'SkillShelf 只读 ')))
@@ -174,6 +174,77 @@ test('skips unsupported files, detects malformed YAML and bounded input, reports
   assert.ok(notices.some((n) => n.path.includes('.claude')))
   assert.equal(items.length, 3)
   assert.equal(items.filter((s) => s.status === 'problem').length, 2)
+})
+
+test('same Codex name across distinct folders is flagged without merging display names for other tools', (t) => {
+  const f = setup(t)
+  f.file('.agents/skills/one/SKILL.md', '---\nname: common\ndescription: one\n---\n')
+  f.file('.codex/skills/two/SKILL.md', '---\nname: common\ndescription: two\n---\n')
+  f.file('.config/opencode/skills/three/SKILL.md', '---\nname: common\ndescription: three\n---\n')
+  const { items } = f.scan()
+  assert.equal(items.length, 2)
+  const conflict = items.find((i) => i.status === 'conflict')!
+  assert.deepEqual(conflict.aliases, ['one', 'two'])
+  assert.equal(conflict.routes.find((r) => r.tool === 'Codex')?.state, 'multiple')
+  assert.equal(conflict.routes.find((r) => r.tool === 'OpenCode')?.state, 'expected')
+})
+
+test('source comparison reads only scanned entries, bounds long excerpts, and rejects stale files or links', (t) => {
+  const f = setup(t)
+  const header = '---\nname: sample\ndescription: test\n---\n'
+  const prefix = header + 'sample\n'.repeat(6000)
+  f.file('.agents/skills/sample/SKILL.md', prefix + 'first\n' + 'a'.repeat(30500))
+  f.file('external/SKILL.md', prefix + 'second\n' + 'b'.repeat(30500))
+  f.link('.claude/skills/sample', 'external')
+  const before = f.tree(),
+    library = f.scan(),
+    item = library.items[0]
+  const params = {
+    item: item.id,
+    indices: [0, 1] as [number, number],
+    fingerprints: item.files.map((f) => f.fingerprint!) as [string, string],
+  }
+  const result = compareSources(library, params)
+  assert.equal(result.firstDifference, 6005)
+  assert.equal(result.identical, false)
+  assert.ok(result.sides.every((s) => s.truncated && s.text.length <= 24000 && s.line === 6002))
+  assert.match(result.sides[0].text, /first/)
+  assert.match(result.sides[1].text, /second/)
+  assert.throws(() => compareSources(undefined, params), /重新扫描/)
+  assert.throws(() => compareSources(library, { ...params, indices: [1, 1] }), /重新扫描/)
+  assert.throws(() => compareSources(library, { ...params, indices: [0, 10] }), /重新扫描/)
+  assert.throws(() => compareSources(library, { ...params, fingerprints: ['x', 'y'] }), /重新扫描/)
+  assert.deepEqual(f.tree(), before)
+  rmSync(f.path('.claude/skills/sample'))
+  f.link('.claude/skills/sample', '.agents/skills/sample')
+  assert.throws(() => compareSources(library, params), /重新扫描/)
+  rmSync(f.path('.claude/skills/sample'))
+  f.link('.claude/skills/sample', 'external')
+  f.file('external/SKILL.md', header + 'changed')
+  assert.throws(() => compareSources(library, params), /重新扫描/)
+})
+
+test('comparison distinguishes matching bytes, line endings and an added final line', (t) => {
+  const f = setup(t)
+  const original = '---\nname: sample\ndescription: test\n---\nBody'
+  f.file('.agents/skills/sample/SKILL.md', original)
+  function compare(text: string) {
+    f.file('.claude/skills/sample/SKILL.md', text)
+    const library = f.scan(),
+      item = library.items[0]
+    return compareSources(library, {
+      item: item.id,
+      indices: [0, 1],
+      fingerprints: [item.files[0].fingerprint!, item.files[1].fingerprint!],
+    })
+  }
+  assert.equal(compare(original).identical, true)
+  const crlf = compare(original.replaceAll('\n', '\r\n'))
+  assert.equal(crlf.identical, false)
+  assert.equal(crlf.firstDifference, undefined)
+  const appended = compare(original + '\nMore')
+  assert.equal(appended.firstDifference, 5)
+  assert.equal(appended.sides[1].total, 6)
 })
 
 test('library RPC cannot dispatch installation, create a lab or write to the user directory', (t) => {

@@ -416,12 +416,16 @@ export function commit(plan: Plan, history: History): Receipt {
       )
     : checkScope(plan.context, r, undo)
   guard(scope === plan.unchecked, changed)
-  if (input?.local)
+  if (input?.local) {
+    const original = join(input.local.path, 'SKILL.md')
     guard(
       realpathSync(input.local.path) === input.local.path &&
+        (!input.local.entries ||
+          input.local.entries.every((entry) => realpathSync(entry) === original)) &&
         tree(input.local.path).digest === input.local.digest,
       '原始技能已变更，请重新预览。'
     )
+  }
   if (input) {
     guard(tree(input.folder).digest === r.digest, changed)
     r.created = new Date().toISOString()

@@ -1,8 +1,14 @@
 # SkillShelf 开发计划
 
-[项目首页](../README.md) · [验收清单](acceptance.md)
+[当前进度](STATUS.md) · [后续路线图](ROADMAP.md) · [验收清单](acceptance.md) · [版本记录](../CHANGELOG.md)
 
-2026-12-18 · M4 采用 [GitHub Releases 分发](release.md)，首个公开预览版面向 Apple 芯片 Mac，项目按 MIT 许可开源。[更新、共享和恢复](maintenance.md) · [安装与撤销](install-and-undo.md) · [只读技能库](read-only-library.md) · [原生样机](native-lab.md)。Developer ID 签名与公证、独立干净 Mac、Windows 和真实 AI 客户端加载仍待验证。
+本文保留最初的范围、估算和分阶段决策。接手项目时先看进度页，当前工作顺序以路线图为准。历史人日估算不代表剩余工期。
+
+2026-12-19 · [Native Shell 桌面界面迁移](nsh-migration.md) 已完成。`1.0.0-rc.2` 起只维护 `apps/desktop`。试用入口和已知限制见[体验指南](desktop-preview.md)，构建与测试见[桌面客户端说明](../apps/desktop/README.md)。下一步为用户试用、独立设备和辅助功能验收。下方 M0–M4 保留最初的里程碑和估算。
+
+2026-12-18 · Mac 0.9 预览版支持按问题类型筛选、并排对比说明、另存独立副本、快捷键导航与中断恢复复核。三款客户端的本地技能登记和 0.5、0.8 历史升级测试见[验收清单](acceptance.md)。使用方法见[入门指南](getting-started.md)。独立干净 Mac 和 macOS 26、普通用户试用、VoiceOver、Developer ID 签名与公证仍待验证。
+
+已有版本记录见 [GitHub Releases 分发](release.md) · [更新、共享和恢复](maintenance.md) · [安装与撤销](install-and-undo.md) · [只读技能库](read-only-library.md) · [原生样机](native-lab.md)。
 
 ## 1. 首版范围
 
@@ -10,9 +16,9 @@
 
 | 范围 | Mac 1.0 目标 | 后续扩展 |
 | --- | --- | --- |
-| 平台 | 首测 Apple 芯片，目标 macOS 26 及以上，中文界面 | Windows 11 原生客户端。Intel Mac 支持待评估 |
+| 平台 | 首测 Apple 芯片，目标 macOS 26 及以上，简体中文与英文界面 | Windows 11 原生客户端。Intel Mac 支持待评估 |
 | 工具 | 优先验收 OpenCode、Claude Code、Codex | Cursor 及其他工具逐个验证后加入 |
-| 来源 | 本地技能文件夹、公开 GitHub 仓库，支持从仓库中选择单个技能 | 私有仓库、技能市场、收藏和推荐 |
+| 来源 | 本地技能文件夹、公开 GitHub 仓库、skills.sh 搜索、分类、榜单、收藏与最近浏览 | 私有仓库 |
 | 使用范围 | 全局、用户选择的项目，预览实际可见范围 | 多设备同步、团队分发 |
 | 管理 | 扫描、安装、共享、检查更新、移除、冲突提示、恢复 | 编辑器、AI 创建和批量自动修复 |
 
@@ -29,15 +35,15 @@
 | M2 安装与撤销 | 7–10 人日 | 本地拖入、公开仓库导入、影响预览、安装进度、操作记录 | T07、T08、T09 通过，无开发环境也能安装 |
 | M3 更新与恢复 | 6–10 人日 | 手动检查更新、差异预览、移除、备份和中断恢复 | T10、T11、T12 通过，能保留本地修改和其他工具依赖的文件 |
 | M4 Mac 发布准备 | 5–9 人日 | 完成界面适配、签名、公证、DMG 和首次使用说明 | T01–T15 在对应环境复验，所有会导致数据丢失的问题已解决 |
-| W1 Windows 11 | Mac 试用后估算 | C# 与 WinUI 3 客户端、Windows 安装包 | 复用 T02–T12 的业务场景并通过 W01–W03 |
+| W1 Windows 11 | Mac 试用后估算 | NSH Windows 平台适配和安装包 | 复用 T02–T12 的业务场景并通过 W01–W03 |
 
 ## 3. 第一轮任务 M0
 
 目标是尽早发现打包、共享和撤销方面的问题。原型只有一个测试项目、一个示例技能和两个按钮，分别用于安装和撤销。原型只操作隔离的临时目录。
 
-- [x] **M0.1 建立工程**。建立 `apps/macos`、`packages/core`、`packages/protocol`，固定 Node.js、pnpm 和 `skills` 版本。创建独立测试主目录、项目目录和安装源，加入带中文、空格及同名文件的样例。
+- [x] **M0.1 建立工程**。建立桌面客户端、`packages/core`、`packages/protocol`，固定 Node.js、pnpm 和 `skills` 版本。创建独立测试主目录、项目目录和安装源，加入带中文、空格及同名文件的样例。
 - [x] **M0.2 验证 Vercel 接口**。用 `resolveSource`、`installSkills`、`listSkills`、`removeSkills` 验证本地安装、查询与移除。记录技能文件、链接、锁文件及 `.gitignore` 的实际变化，确认配置不会写入真实用户目录。
-- [x] **M0.3 验证原生通信**。SwiftUI 从应用包内启动 Node.js 子进程，通过管道调用 `engine.info`、`skills.list`、`install.preview`、`install.apply`、`operations.undo`。显示进度和可读错误，退出应用时释放进程。
+- [x] **M0.3 验证原生通信**。从应用包内启动 Node.js 子进程，通过管道调用扫描、安装预览、确认和撤销。显示进度和可读错误，退出应用时释放进程。
 - [x] **M0.4 验证撤销**。对比操作前后清单，在写入后模拟失败、重启及用户再次编辑。仅恢复仍与本次操作相符的条目，遇到后续修改先提示冲突。
 - [ ] **M0.5 验证双平台文件操作**。在 macOS 和 Windows 测试目录运行相同样例，记录链接目标、无权限时的行为与删除影响。Windows 此阶段只测试引擎，无需开发界面。
 - [ ] **M0.6 验证分发**。在没有系统 Node.js、Git 和开发工具的干净 Mac 上运行打包样机。另测公开 GitHub 导入，记录何时依赖外部 Git。确定可随包分发的依赖、许可和签名方式。
@@ -48,15 +54,15 @@
 
 | 模块 | 技术和职责 |
 | --- | --- |
-| Mac 客户端 | SwiftUI 和必要的 AppKit。使用系统侧栏、工具栏和面板承载 Liquid Glass，列表保持清晰。负责拖放、访达、权限提示和快捷键 |
-| Windows 客户端 | C#、WinUI 3 和 Windows App SDK。使用 Fluent 控件、Mica 窗口背景、原生对话框和资源管理器 |
+| Mac 客户端 | NSH TSX、Signals 和 Rust 原生模块。使用 Liquid Glass、拖放、访达、权限提示和快捷键 |
+| Windows 客户端 | 在同一套 NSH 桌面界面上适配 Win32 和 Direct2D 后端，验证系统对话框、路径、权限和安装包 |
 | 共享引擎 | TypeScript 和随应用分发的 Node.js。管理项目、技能、影响预览、操作执行与恢复。无需本地 HTTP 服务 |
 | 通信 | 有版本号的 JSON-RPC 2.0，通过标准输入输出传输逐行 JSON。日志走标准错误流。两端复用请求、响应和错误样例 |
 | Vercel 适配 | 隔离 `skills` 依赖。显式设置项目、工具、范围和模式。区分整体失败与部分工具失败。更新检查和更新流程单独实现并测试 |
 | 平台适配 | 解析用户目录、配置目录和真实文件位置。处理 macOS 符号链接及 Windows 目录联接、符号链接和权限差异 |
-| 本地数据 | 磁盘文件和原有锁文件反映安装现状。SQLite 记录工作空间、操作历史、备份索引和可重建缓存。备份内容存放于应用数据目录 |
+| 本地数据 | 磁盘文件和原有锁文件反映安装现状。Mac 的工作空间、设置、收藏与最近浏览保存在 UserDefaults。SQLite 记录操作历史、恢复检查点和更新结果。备份内容存放于应用数据目录 |
 
-正式开发时按需要提取 `packages/skills-adapter`、`packages/platform`、`packages/database`。进入 W1 再建立 `apps/windows`。界面只发出业务请求，禁止直接拼装终端命令。
+Windows 平台适配放在 `apps/desktop` 的原生模块中。界面只发出业务请求，禁止直接拼装终端命令。
 
 ## 5. 关键产品规则
 
@@ -78,4 +84,4 @@
 
 ## 参考资料
 
-[Vercel Skills 编程接口](https://github.com/vercel-labs/skills/blob/main/docs/api.md) · [各工具默认目录](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) · [Apple Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) · [Microsoft WinUI 3](https://learn.microsoft.com/en-us/windows/apps/winui/winui3/)
+[Vercel Skills 编程接口](https://github.com/vercel-labs/skills/blob/main/docs/api.md) · [各工具默认目录](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) · [Apple Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) · [NSH Windows](https://nsh.dev/docs/windows)

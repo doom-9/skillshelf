@@ -1,8 +1,6 @@
 node_modules/
 /build/
-.build/
-.swiftpm/
-xcuserdata/
+/dist/
 .DS_Store
 .env
 .env.*

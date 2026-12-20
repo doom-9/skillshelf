@@ -6,7 +6,7 @@
 
 ## 添加一项技能
 
-在技能库中拖入文件夹，或按 `⌘N` 选择本地文件夹或公开 GitHub 仓库。可以先用 [订单周报](../examples/本地技能/订单周报) 和 [体验项目](../examples/体验项目) 试用。左下角的“安装测试”仍使用 M0 的独立临时项目，和“添加技能”分开。
+在技能库中拖入文件夹，或按 `⌘N` 选择本地文件夹或公开 GitHub 仓库。可以先用 [订单周报](../examples/本地技能/订单周报) 和 [体验项目](../examples/体验项目) 试用。从 0.8 开始，“安装测试”位于左下角的 ⓘ 菜单中，仍使用独立临时项目。
 
 ![原生窗口中的来源、工具选择与操作确认](../design/screens/native-install.png)
 
@@ -46,16 +46,7 @@
 
 ## 本机验证记录
 
-2026-12-18 在 Apple 芯片、macOS 27.3、Node.js 24.23.0 和 `skills` 1.11.0 上验证。应用包约 128 MB，内置运行时，使用本机临时签名。构建环境见[原生样机记录](native-lab.md)。
-
-```sh
-pnpm typecheck
-pnpm test
-pnpm build:mac
-pnpm verify:mac
-pnpm verify:mac --capture --online
-codesign --verify --deep --strict build/SkillShelf.app
-```
+2026-12-18 在 Apple 芯片、macOS 27.3、Node.js 24.23.0 和 `skills` 1.11.0 上验证。应用包约 128 MB，内置运行时，使用本机临时签名。当前构建和复验命令见[桌面客户端说明](../apps/desktop/README.md)。
 
 25 组引擎测试通过，包含断网重试、错误注入后的回滚、用户编辑保护、额外链接保护、锁文件合并和多次撤销。原生验收将应用移出开发目录，清空 `PATH`，使用隔离的用户目录、项目和样例文件。`--online` 额外从 `vercel-labs/agent-skills` 导入 `web-design-guidelines` 并撤销。`--capture` 将样例界面保存到 `build/previews`。验收结束后比对测试项目、技能和来源的内容、权限、文件修改时间与链接目标。
 

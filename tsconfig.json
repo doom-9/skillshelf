@@ -9,7 +9,7 @@
     "erasableSyntaxOnly": true,
     "skipLibCheck": true,
     "rootDir": "packages",
-    "outDir": "build/engine"
+    "outDir": "apps/desktop/.nsh/engine"
   },
   "include": ["packages/**/*.ts"]
 }
