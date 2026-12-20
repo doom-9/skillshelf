@@ -4,7 +4,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 // NSH generates this target's exact Rust dependency graph when packaging.
-export function licenses(resources) {
+export function licenses(resources: string) {
   const crates = execFileSync(
     'cargo',
     [
@@ -28,7 +28,7 @@ export function licenses(resources) {
     'SkillShelf Preview • macOS Rust dependencies',
     'Native Shell license: NSH-LICENSE-APACHE.txt',
   ]
-  const notices = new Map()
+  const notices = new Map<string, string[]>()
   for (const row of [...new Set(crates.replaceAll(' (*)', '').split('\n'))].sort()) {
     const match = /^([\w-]+) v([^ |]+)\|([^|]*)\|(.*)$/.exec(row)
     if (!match) continue
@@ -41,8 +41,9 @@ export function licenses(resources) {
     )) {
       if (!entry.isFile() || !/^(licen[sc]e|copying|notice|copyright)/i.test(entry.name)) continue
       const text = readFileSync(join(source, entry.name), 'utf8').trim()
-      if (!notices.has(text)) notices.set(text, [])
-      notices.get(text).push(`${name} ${version} / ${entry.name}`)
+      const items = notices.get(text) ?? []
+      items.push(`${name} ${version} / ${entry.name}`)
+      notices.set(text, items)
     }
   }
   for (const [text, items] of notices) body.push('\n' + items.join(', ') + '\n', text)

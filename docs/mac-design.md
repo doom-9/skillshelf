@@ -1,12 +1,12 @@
 # SkillShelf · Mac 界面规范
 
-[交互原型](../design/index.html) · [需求文档](product-requirements.md) · [验收清单](acceptance.md)
+[界面预览](../apps/desktop/README.md#只改界面) · [需求文档](product-requirements.md) · [验收清单](acceptance.md)
 
 **设计稿 v0.1**　用户挑选一个技能时，名称、适用范围、可用工具和风险应能在同一窗口对照。终端路径、原始链接和版本细节按需展开。图片保留最初原型，下面的实现说明对应 [NSH 客户端](architecture.md)。
 
 ## 01　技能库
 
-![浅色列表与浏览器助手的共享关系](../design/screens/library.png)
+![浅色列表与浏览器助手的共享关系](assets/screens/library.png)
 
 左侧决定查看范围，中间选择技能，右侧解释选中项。列表是默认视图，适合横向比较每个工具的状态。项目视图说明全局技能也会出现。技能详情里的关系图始终与当前选择对应。
 
@@ -23,11 +23,11 @@
 
 ## 02　深色与网格
 
-![深色网格中的八个示例技能](../design/screens/dark-grid.png)
+![深色网格中的八个示例技能](assets/screens/dark-grid.png)
 
 - **层次**　使用系统 Liquid Glass 表现导航、工具栏和临时操作。正文维持稳定的底色，避免桌面壁纸干扰路径、说明和状态。长时间阅读区不叠加多层模糊。
 - **文字**　采用系统字体，中文对应苹方。标题使用半粗体，正文使用常规字重。英文 ID 可截断，详情与位置面板提供完整文本。标识、路径、仓库名保留原文。
-- **布局**　间距基准为 4 pt，常用 8、12、16、24 pt。缩窄时先隐藏可在详情读取的范围列，再折叠侧栏，最后改为点击查看详情。原型在浏览器宽度 1110、980、760 像素处演示这三种变化。
+- **布局**　间距基准为 4 pt，常用 8、12、16、24 pt。缩窄时先隐藏可在详情读取的范围列，再折叠侧栏，最后改为点击查看详情。
 - **网格**　技能和选择状态与列表同步。每个卡片同时显示名称、ID、状态、作用范围与工具。浅色和深色都可使用任一视图。
 
 | 语义 | 浅色参考 | 深色参考 | 同时呈现的文字 |
@@ -41,7 +41,7 @@
 
 ## 03　安装前的最后一次确认
 
-![选品助手的项目范围、可用工具和将新增的文件](../design/screens/install.png)
+![选品助手的项目范围、可用工具和将新增的文件](assets/screens/install.png)
 
 1. 选择一个本地或仓库技能。来自项目的操作沿用该项目，从总览发起时请用户选择范围。未选择范围或没有可用工具时禁用“预览安装”。
 2. OpenCode 和 Codex 读取同一目录时作为一组显示。Claude Code 的链接可独立添加或解除。关系图用一个文件夹对应一份实际文件，每个分支显示工具图标和名称，下方有同义文字。
@@ -61,6 +61,6 @@
 
 原生验收需覆盖 `⌘F` 聚焦搜索、上下方向键切换技能、Tab 移动焦点、Esc 关闭面板。关闭后焦点应回到触发位置或更新后的选中项。图标按钮提供可读名称，关系图提供线性文字摘要，状态不单靠颜色表达。降低透明度时使用实色背景，减少动态效果时取消缩放过渡。实际对比度、VoiceOver 与系统动态字体在原生客户端验收。
 
-## 05　原型的实现边界
+## 05　界面预览
 
-双击 `design/index.html`，在 Safari 或 Chromium 中离线运行。原型通过 HTML、CSS 和内嵌 SVG 近似呈现材质。演示使用预置技能、示例路径和内存中的操作记录。切换设置或刷新即可恢复初始展示。文件选择器、真实扫描、目录权限、下载、持久化和恢复引擎留到原生开发阶段。系统效果以 [Apple 的 Liquid Glass 指南](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass) 为准。
+按[桌面开发指南](../apps/desktop/README.md)准备环境后，在仓库根目录运行 `make sample`。原生窗口从 [Preview.tsx](../apps/desktop/Preview.tsx) 加载模拟数据，安装和撤销只改变内存中的记录。要验证实际文件变化，请按[体验指南](desktop-preview.md)在完整应用中打开「设置 → 安装演示」。系统效果参考 [Apple 的 Liquid Glass 指南](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass)。

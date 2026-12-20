@@ -3,15 +3,26 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { test } from 'node:test'
+import { test, type TestContext } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { installerResult } from './client-fixture.mts'
 
-function setup(t) {
+test('installer checks reject mismatched or malformed replies and preserve engine errors', () => {
+  const reply = { jsonrpc: '2.0', id: 1, result: { ticket: 'preview' } }
+  assert.deepEqual(installerResult(JSON.stringify(reply), 1), reply.result)
+  assert.throws(() => installerResult(JSON.stringify(reply), 2), /Mismatched installer response/)
+  assert.throws(() => installerResult(JSON.stringify({ ...reply, jsonrpc: '1.0' }), 1), /Invalid installer protocol/)
+  assert.throws(() => installerResult(JSON.stringify({ ...reply, result: [] }), 1), /Expected a JSON object/)
+  const failure = { jsonrpc: '2.0', id: 1, error: { code: -32002, message: '预览已失效' } }
+  assert.throws(() => installerResult(JSON.stringify(failure), 1), /预览已失效/)
+})
+
+function setup(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'SkillShelf build test '))
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  const clean = join(root, 'scripts/clean.mjs')
+  const clean = join(root, 'scripts/clean.mts')
   mkdirSync(dirname(clean))
-  copyFileSync(new URL('clean.mjs', import.meta.url), clean)
+  copyFileSync(new URL('clean.mts', import.meta.url), clean)
   return { root, clean }
 }
 
@@ -55,7 +66,7 @@ test('clean refuses a redirected NSH directory', (t) => {
 })
 
 test('a mismatched explicit NSH binary fails before building', () => {
-  const script = fileURLToPath(new URL('desktop.mjs', import.meta.url))
+  const script = fileURLToPath(new URL('desktop.mts', import.meta.url))
   const result = spawnSync(process.execPath, [script, 'build'], {
     env: { ...process.env, NSH_BIN: process.execPath },
     encoding: 'utf8',

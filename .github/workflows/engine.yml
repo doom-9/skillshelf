@@ -22,5 +22,6 @@ jobs:
           package_json_file: packages/package.json
       - run: pnpm --dir packages install --frozen-lockfile --ignore-scripts
       - run: pnpm --dir packages check
+      - run: pnpm --dir packages typecheck:scripts
       - run: pnpm --dir packages build
-      - run: node --test scripts/*.test.mjs
+      - run: node --test scripts/*.test.mts

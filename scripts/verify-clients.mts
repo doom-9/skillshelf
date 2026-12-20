@@ -5,10 +5,12 @@ import { once } from 'node:events'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { scanLibrary } from '../packages/core/library.ts'
-import { fixture, installer } from './client-fixture.mjs'
+import { fixture, installer, record, records, text } from './client-fixture.mts'
 
 // Only ask the clients for local registrations. Do not inherit credentials or the user's config.
-const names = ['opencode', 'codex', 'claude']
+const names = ['opencode', 'codex', 'claude'] as const
+type Client = (typeof names)[number]
+type Registration = { name: string; description: string }
 const binaries = Object.fromEntries(
   names.map((name) => [name, execFileSync('/usr/bin/which', [name], { encoding: 'utf8' }).trim()])
 )
@@ -31,16 +33,23 @@ const env = {
   ANTHROPIC_BASE_URL: 'http://127.0.0.1:1',
   OPENAI_BASE_URL: 'http://127.0.0.1:1',
 }
-const options = {
-  cwd: f.project,
-  env,
-  encoding: 'utf8',
-  timeout: 25000,
-  stdio: ['pipe', 'pipe', 'ignore'],
+const options = { cwd: f.project, env, timeout: 25000 }
+const run = (name: Client, ...args: string[]) =>
+  execFileSync(binaries[name], args, { ...options, encoding: 'utf8', stdio: ['pipe', 'pipe', 'ignore'] }).trim()
+
+function registrations(entries: Record<string, unknown>[], key: 'id' | 'name' = 'name'): Registration[] {
+  return entries
+    .filter((entry) => text(entry[key]).startsWith('ss-'))
+    .map((entry) => ({ name: text(entry[key]), description: text(entry.description) }))
 }
-const run = (name, ...args) => execFileSync(binaries[name], args, options).trim()
-async function read(name, flags, messages, accept) {
-  const child = spawn(binaries[name], flags, { ...options, timeout: 25000 })
+
+async function read(
+  name: Client,
+  flags: string[],
+  messages: object[],
+  accept: (line: string) => Registration[] | undefined
+) {
+  const child = spawn(binaries[name], flags, { ...options, stdio: ['pipe', 'pipe', 'ignore'] })
   const closed = once(child, 'close')
   try {
     const lines = createInterface({ input: child.stdout })
@@ -62,20 +71,20 @@ function openCode() {
   return read('opencode', ['serve', '--hostname', '127.0.0.1', '--port', '0'], [], (line) => {
     const server = line.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
     if (!server) return
-    const api = (method) =>
-      JSON.parse(
-        run('opencode', 'api', '--server', server, method, '--param', `location[directory]=${f.project}`)
-      )
+    const api = (method: 'location.get' | 'skill.list') => {
+      const location = `location[directory]=${f.project}`
+      return record(JSON.parse(run('opencode', 'api', '--server', server, method, '--param', location)))
+    }
     assert.equal(api('location.get').directory, f.project)
     // A newly opened location can list built-ins before local folders are indexed.
     for (let attempt = 0; attempt < 6; attempt++) {
-      const skills = api('skill.list').data
+      const skills = registrations(records(api('skill.list').data), 'id')
       if (
-        skills.some((s) => s.id === pair) &&
-        skills.some((s) => s.id === personal) &&
-        skills.some((s) => s.id === conflict && s.description === 'SkillShelf native-project')
+        skills.some((s) => s.name === pair) &&
+        skills.some((s) => s.name === personal) &&
+        skills.some((s) => s.name === conflict && s.description === 'SkillShelf native-project')
       )
-        return skills.map((s) => ({ name: s.id, description: s.description }))
+        return skills
     }
     throw new Error('OpenCode did not register the expected local sources')
   })
@@ -90,8 +99,11 @@ function codex() {
       { id: 2, method: 'skills/list', params: { cwds: [f.project], forceReload: true } },
     ],
     (line) => {
-      const message = JSON.parse(line)
-      if (message.id === 2) return message.result.data[0].skills.filter((s) => s.enabled)
+      const message = record(JSON.parse(line))
+      if (message.id !== 2) return
+      const [project] = records(record(message.result).data)
+      assert.ok(project, 'Missing Codex project')
+      return registrations(records(project.skills).filter((s) => s.enabled))
     }
   )
 }
@@ -114,8 +126,10 @@ function claude() {
     ],
     [{ type: 'control_request', request_id: 'skillshelf', request: { subtype: 'initialize' } }],
     (line) => {
-      const message = JSON.parse(line)
-      if (message.type === 'control_response') return message.response.response.commands
+      const message = record(JSON.parse(line))
+      if (message.type !== 'control_response') return
+      const response = record(record(message.response).response)
+      return registrations(records(response.commands))
     }
   )
 }
@@ -124,13 +138,13 @@ const shared = 'ss-shared',
   conflict = 'ss-conflict',
   pair = 'ss-pair',
   personal = 'ss-personal'
-async function check(installed) {
+async function check(installed: boolean) {
   const { items } = scanLibrary({ home: f.home, projects: [f.project] })
   const all = await Promise.allSettled([openCode(), codex(), claude()])
-  for (const [i, tool] of ['OpenCode', 'Codex', 'Claude Code'].entries()) {
+  for (const [i, tool] of (['OpenCode', 'Codex', 'Claude Code'] as const).entries()) {
     const result = all[i]
     if (result.status === 'rejected') throw result.reason
-    const entries = result.value.filter((s) => s.name.startsWith('ss-'))
+    const entries = result.value
     const observed = entries
       .map((s) => s.name + ' ' + s.description.replace(/ \((user|project)\)$/, ''))
       .sort()

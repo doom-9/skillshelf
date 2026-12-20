@@ -6,23 +6,23 @@ SkillShelf 帮助普通用户在图形界面中查找、安装、共享、更新
 
 **开发版本**　`1.0.0-rc.2` · macOS 构建号 101
 
-- [最近变更](../CHANGELOG.md)　NSH 界面和 Node.js 引擎可以分别开发和测试，根目录用 Make 统一构建 macOS 应用和 DMG。
-- [最近验收](acceptance.md)　2026-12-20 在 Apple 芯片 Mac、macOS 27.3 上分别验证了独立 NSH 界面和 Node 引擎。68 项 Node 测试、7 项 macOS 界面测试、3 项 Rust 测试及应用和 DMG 隔离启动均通过。
+- [最近变更](../CHANGELOG.md)　11 个工程脚本已迁移到 TypeScript。Node 24 直接运行脚本，Make 和两份 CI 工作流都包含严格类型检查。
+- [最近验收](acceptance.md)　2026-12-20 在 Apple 芯片 Mac、macOS 27.3 上，11 个工程脚本通过严格类型检查。69 项 Node 测试、7 项 macOS 界面测试、3 项 Rust 测试及应用和 DMG 隔离启动均通过。
 - [下一步](ROADMAP.md)　**RC3 · 首次安装与撤销**　用隔离样例走完「发现技能 → 确认范围 → 安装 → 操作记录 → 撤销」，记录用户最先卡住的位置。
 
 <!-- status:end -->
 
 ## 先确认拿到的是哪一份代码
 
-**2026-12-20 交接快照**　NSH 界面和 Node.js 引擎已分开开发，仓库根目录改用 Make，pnpm 命令在 `packages/` 运行。本次调整沿用 RC2 版本号，未发布新安装包。
+**2026-12-20 交接快照**　11 个工程脚本已改用 TypeScript。源码交接需包含 `scripts/` 下的 `.mts` 文件、`packages/tsconfig.scripts.json` 和迁移后的 `docs/assets/`。沿用 RC2 版本号，重新生成了本地临时签名安装包。
 
 | 位置 | 此次核对结果 |
 | --- | --- |
 | 本地工作区 | `1.0.0-rc.2`，模拟数据入口为 `apps/desktop/Preview.tsx`，完整应用入口为 `apps/desktop/App.tsx` |
-| 工程拆分的基线 | 提交前已核对本地和 GitHub 上的 `main`，两者均指向 `5b56108` |
+| 工程整理基线 | 网页原型清理与脚本迁移基于 `0da12f9`。用 `git status --short --branch` 核对工作区和分支状态 |
 | [GitHub Releases](https://github.com/doom-9/skillshelf/releases) | 首页下载按钮仍指向 `v0.5.0-preview.1`。本次没有上传候选版 |
 
-如果拿到 Git 仓库，先运行 `git status --short --branch` 和 `git rev-parse --short HEAD`。检查 `packages/package.json` 中的版本，并确认 `Makefile`、`apps/desktop/nsh.json`、两个桌面入口和 `scripts/desktop.mjs` 齐全。
+如果拿到 Git 仓库，先运行 `git status --short --branch` 和 `git rev-parse --short HEAD`。检查 `packages/package.json` 中的版本，并确认 `Makefile`、`apps/desktop/nsh.json`、两个桌面入口和 `scripts/desktop.mts` 齐全。
 
 ## 第一次接手
 
@@ -47,7 +47,7 @@ SkillShelf 帮助普通用户在图形界面中查找、安装、共享、更新
 | --- | --- |
 | 本地功能 | 技能库、搜索和分类、收藏、同名来源对比、安装与共享、更新、备份恢复及中英文界面已集成。功能演进见 [版本记录](../CHANGELOG.md) |
 | 文件与客户端 | 隔离用例覆盖写入、撤销和恢复。三款客户端验证到本地登记，实际模型调用和不同用户配置仍需分别验证 |
-| Mac 发行 | 已生成带自定义背景与「应用程序」链接的 DMG。只有临时签名，开发机未发现可用签名身份。仍缺 Developer ID、公证、Gatekeeper 下载验收和依赖许可复核 |
+| Mac 发行 | 制作 DMG 仍需 Python 和 `dmgbuild`，普通构建和应用运行无需 Python。当前只有临时签名，仍缺 Developer ID、公证、Gatekeeper 下载验收和依赖许可复核 |
 | 使用体验 | 独立干净 Mac、macOS 26 实机、VoiceOver、中文组合输入、真实目录面板及普通用户试用待补。开发机的沙盒检查只能覆盖其中一部分 |
 
 历史估算和范围见 [开发计划](development-plan.md)，逐项结果见 [验收清单](acceptance.md)。交付源码、推送远端、公开下载是三个独立事件。交接时按 [更新步骤](../AGENTS.md) 刷新摘要，并重新核对上面的仓库快照。

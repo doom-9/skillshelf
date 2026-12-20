@@ -22,7 +22,7 @@ setup:
 	$(MAKE) ui-check
 
 dev build package:
-	node scripts/desktop.mjs $@
+	node scripts/desktop.mts $@
 
 core:
 	@pnpm --dir packages --silent dev
@@ -42,35 +42,36 @@ ui-test ui-test-mac:
 
 typecheck: ui-check
 	pnpm --dir packages typecheck
+	pnpm --dir packages typecheck:scripts
 
 test-node:
 	pnpm --dir packages test
-	node --test scripts/*.test.mjs
+	node --test scripts/*.test.mts
 
 test: test-node ui-test
 
 check: docs-check typecheck test
 
 docs-sync:
-	node scripts/handoff.mjs --write
+	node scripts/handoff.mts --write
 
 docs-check:
-	node scripts/handoff.mjs
+	node scripts/handoff.mts
 
 test-native:
 	cargo +1.100.1 test --locked --manifest-path apps/desktop/ext/skillshelf-native/Cargo.toml -- --include-ignored
 
 verify-mac:
-	node scripts/verify-desktop.mjs --isolated
+	node scripts/verify-desktop.mts --isolated
 
 verify-dmg:
-	node scripts/verify-desktop.mjs --dmg --isolated
+	node scripts/verify-desktop.mts --dmg --isolated
 
 verify-upgrade:
-	node scripts/verify-upgrade.mjs
+	node scripts/verify-upgrade.mts
 
 verify-clients:
-	node scripts/verify-clients.mjs
+	node scripts/verify-clients.mts
 
 clean:
-	node scripts/clean.mjs
+	node scripts/clean.mts

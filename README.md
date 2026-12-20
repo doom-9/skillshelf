@@ -1,10 +1,10 @@
-<p align="center"><img src="design/app-icon.png" width="96" height="96" alt=""></p>
+<p align="center"><img src="docs/assets/app-icon.png" width="96" height="96" alt=""></p>
 <h1 align="center">SkillShelf</h1>
 <p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
 <p align="center">在 Mac 上集中管理 OpenCode、Codex 和 Claude Code 的技能，无需打开终端。</p>
 
 <p align="center">
-  <a href="https://github.com/doom-9/skillshelf/releases/download/v0.5.0-preview.1/SkillShelf-macOS-arm64.dmg"><img src="design/download-mac.svg" width="264" height="54" alt="下载 SkillShelf Mac 版 DMG"></a>
+  <a href="https://github.com/doom-9/skillshelf/releases/download/v0.5.0-preview.1/SkillShelf-macOS-arm64.dmg"><img src="docs/assets/download-mac.svg" width="264" height="54" alt="下载 SkillShelf Mac 版 DMG"></a>
 </p>
 <p align="center">
   Apple 芯片（M 系列） · macOS 26 或更高版本 · 中文界面<br>
@@ -14,7 +14,7 @@
 > [!IMPORTANT]
 > 当前预览版尚无 Developer ID 签名，也未通过 Apple 公证。首次打开时，macOS 可能提示无法验证开发者。请先确认下载来源并阅读[首次打开说明](docs/getting-started.md)。
 
-![SkillShelf 技能库，右侧显示哪些 AI 工具共用同一份技能文件](design/screens/native-maintenance.png)
+![SkillShelf 技能库，右侧显示哪些 AI 工具共用同一份技能文件](docs/assets/screens/native-maintenance.png)
 
 ## 用 SkillShelf 管理技能
 

@@ -1,9 +1,8 @@
 import { lstatSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 
 // Keep the last working app, release files and expensive native compilation caches.
-const root = fileURLToPath(new URL('../', import.meta.url))
+const root = join(import.meta.dirname, '..')
 for (const folder of ['apps', 'apps/desktop', 'apps/desktop/.nsh', 'packages']) {
   const path = join(root, folder)
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())

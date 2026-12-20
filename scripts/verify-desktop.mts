@@ -16,12 +16,12 @@ import { basename, join, resolve } from 'node:path'
 import { tmpdir, homedir } from 'node:os'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
-import { bundle as local, current, fixture } from './client-fixture.mjs'
+import { bundle as local, current, fixture } from './client-fixture.mts'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const name = basename(local)
-const run = (bin, ...args) => execFileSync(bin, args, { encoding: 'utf8' }).trim()
-const value = (app, key) => run('plutil', '-extract', key, 'raw', join(app, 'Contents/Info.plist'))
+const run = (bin: string, ...args: string[]) => execFileSync(bin, args, { encoding: 'utf8' }).trim()
+const value = (app: string, key: string) => run('plutil', '-extract', key, 'raw', join(app, 'Contents/Info.plist'))
 const version = current
 const root = mkdtempSync(join(realpathSync(tmpdir()), 'SkillShelf Preview QA '))
 const copy = join(root, name),
@@ -68,7 +68,7 @@ try {
     'Resources/engine/core/install/rpc.js',
   ])
     assert.ok(existsSync(join(copy, 'Contents', rel)), rel)
-  for (const rel of ['core/test', 'node_modules/typescript', 'node_modules/@skillshelf/protocol'])
+  for (const rel of ['core/test', 'scripts', 'node_modules/typescript', 'node_modules/@skillshelf/protocol'])
     assert.ok(!existsSync(join(copy, 'Contents/Resources/engine', rel)), rel)
   const path = f.write(join(f.home, '.agents/skills', 'sample-skill'), 'sample-skill', 'synthetic')
   const before = readFileSync(join(path, 'SKILL.md'), 'utf8')
@@ -87,7 +87,7 @@ try {
   try {
     await delay(3000)
     assert.equal(child.exitCode, null, output)
-    const logs = readdirSync(f.home, { recursive: true })
+    const logs = readdirSync(f.home, { recursive: true, encoding: 'utf8' })
       .filter((x) => x.endsWith('app.log'))
       .map((x) => readFileSync(join(f.home, x), 'utf8'))
       .join('')

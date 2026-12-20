@@ -15,8 +15,11 @@ import {
 import { basename, dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
-import { licenses } from './desktop-licenses.mjs'
-import { dmgPython, findNsh } from './desktop-tools.mjs'
+import manifest from '../packages/package.json' with { type: 'json' }
+import core from '../packages/core/package.json' with { type: 'json' }
+import meta from '../apps/desktop/nsh.json' with { type: 'json' }
+import { licenses } from './desktop-licenses.mts'
+import { dmgPython, findNsh } from './desktop-tools.mts'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const task = process.argv[2]
@@ -30,13 +33,9 @@ if (process.platform === 'darwin') {
 }
 process.env.RUSTUP_TOOLCHAIN ??= '1.100.1'
 process.env.RUSTFLAGS = `${process.env.RUSTFLAGS || ''} --remap-path-prefix=${homedir()}=/builder`.trim()
-const run = (bin, ...args) => execFileSync(bin, args, { stdio: 'inherit' })
+const run = (bin: string, ...args: string[]) => execFileSync(bin, args, { stdio: 'inherit' })
 const start = performance.now()
-const json = (file) => JSON.parse(readFileSync(file, 'utf8'))
-const manifest = json('packages/package.json')
-const core = json('packages/core/package.json')
 const root = 'apps/desktop'
-const meta = json(`${root}/nsh.json`)
 const version = manifest.version
 if (version.split('-')[0] !== meta.version) throw Error('Mismatched desktop version')
 const assets = resolve(root, 'resources')
@@ -104,13 +103,19 @@ try {
     run('plutil', '-replace', key, '-string', value, plist)
   mkdirSync(join(engine, 'node_modules'), { recursive: true })
   writeFileSync(join(engine, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
-  const included = new Set()
-  function include(name) {
+  const included = new Set<string>()
+  function include(name: string) {
     if (included.has(name)) return
     included.add(name)
     const folder = join('packages/node_modules', name)
     cpSync(folder, join(engine, 'node_modules', name), { recursive: true, dereference: true })
-    for (const dep of Object.keys(json(join(folder, 'package.json')).dependencies ?? {})) include(dep)
+    const pkg: unknown = JSON.parse(readFileSync(join(folder, 'package.json'), 'utf8'))
+    if (!pkg || typeof pkg !== 'object') throw Error(`Invalid manifest for ${name}`)
+    if ('dependencies' in pkg && pkg.dependencies != null) {
+      if (typeof pkg.dependencies !== 'object' || Array.isArray(pkg.dependencies))
+        throw Error(`Invalid dependencies for ${name}`)
+      for (const dep of Object.keys(pkg.dependencies)) include(dep)
+    }
   }
   // Protocol is compiled beside Core. Never copy its workspace symlink or sources.
   for (const name of Object.keys(core.dependencies)) if (name !== '@skillshelf/protocol') include(name)
@@ -125,12 +130,13 @@ try {
   run('codesign', ...sign, '--entitlements', join(assets, 'Node.entitlements'), helper)
   run('codesign', ...sign, app)
   run('codesign', '--verify', '--strict', '--deep', app)
-  if (task === 'package') {
+  if (python !== undefined) {
     const dest = resolve('dist')
     mkdirSync(dest, { recursive: true })
     const dmg = join(dest, 'SkillShelf-macOS-arm64.dmg')
     const pending = join(stage, 'packaging.dmg')
-    function notarize(input, target) {
+    function notarize(input: string, target: string) {
+      if (!profile) throw Error('Missing notary profile')
       run('xcrun', 'notarytool', 'submit', input, '--keychain-profile', profile, '--wait')
       run('xcrun', 'stapler', 'staple', target)
       run('xcrun', 'stapler', 'validate', target)

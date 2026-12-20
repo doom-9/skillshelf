@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 
 const requirements = fileURLToPath(new URL('dmg-requirements.txt', import.meta.url))
 
-export function findNsh() {
+export function findNsh(): string {
   const local = join(homedir(), '.nsh/bin/nsh')
   const bin = process.env.NSH_BIN || (existsSync(local) ? local : 'nsh')
   const command =
@@ -19,7 +19,7 @@ export function findNsh() {
   return command
 }
 
-function pythonForPackaging() {
+function pythonForPackaging(): string {
   const candidates = process.env.SKILLSHELF_PYTHON
     ? [process.env.SKILLSHELF_PYTHON]
     : ['python3', 'python3.14', 'python3.13', 'python3.12', 'python3.11']
@@ -36,7 +36,7 @@ function pythonForPackaging() {
 
 // Only packaging needs Python. The cached environment contains absolute paths,
 // so create it in its final location and mark it ready only after a successful install.
-export function dmgPython() {
+export function dmgPython(): string {
   const cache = join(homedir(), 'Library/Caches/SkillShelf/dmg-tools')
   const python = join(cache, 'bin/python')
   const stamp = join(cache, 'requirements.sha256')

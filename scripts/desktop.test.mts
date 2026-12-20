@@ -1,15 +1,21 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { current, destination, filter, newest, saveHit } from '../apps/desktop/src/domain.ts'
+import { current, destination, filter, newest, saveHit, type Options } from '../apps/desktop/src/domain.ts'
+import type { LibraryItem, Receipt } from '../packages/protocol/index.ts'
 
 test('project overrides apply before searching, inherited globals remain visible', () => {
-  const make = (id, aliases, project, status = 'normal') => ({
+  const make = (
+    id: string,
+    aliases: string[],
+    project?: string,
+    status: LibraryItem['status'] = 'normal'
+  ): LibraryItem => ({
     id,
     skillID: id,
     aliases,
     project,
     files: [],
-    routes: [{ tool: 'Codex' }],
+    routes: [{ tool: 'Codex', state: 'expected', reason: 'Test route' }],
     status,
   })
   const items = [
@@ -18,7 +24,7 @@ test('project overrides apply before searching, inherited globals remain visible
     make('other', ['b'], '/b'),
     make('shared', ['c']),
   ]
-  const rows = (s, q = '', issue = '') => filter(items, s, issue, q, false, (v) => v.id).map((v) => v.id)
+  const rows = (s: string, q = '', issue = '') => filter(items, s, issue, q, false, (v) => v.id).map((v) => v.id)
   assert.deepEqual(rows('/a'), ['project', 'shared'])
   assert.deepEqual(rows('/a', 'global'), [])
   assert.deepEqual(rows('issues', '', 'conflict'), ['project'])
@@ -27,18 +33,34 @@ test('project overrides apply before searching, inherited globals remain visible
   assert.deepEqual(rows('Claude Code'), [])
 })
 test('current project wins and a forgotten default always asks', () => {
-  assert.equal(destination('/a', { scope: 'global' }, ['/a']), '/a')
-  assert.equal(destination('all', { scope: 'project', project: '/b' }, ['/a']), '')
-  assert.equal(destination('all', { scope: 'ask' }, []), '')
+  const defaults: Options = { language: 'system', theme: 'system', tools: 'all', scope: 'ask' }
+  assert.equal(destination('/a', { ...defaults, scope: 'global' }, ['/a']), '/a')
+  assert.equal(destination('all', { ...defaults, scope: 'project', project: '/b' }, ['/a']), '')
+  assert.equal(destination('all', defaults, []), '')
 })
 test('removed items block earlier installations until restored', () => {
-  const a = { folder: 'a', status: 'installed' },
-    b = { folder: 'a', status: 'removed' }
-  assert.deepEqual(current([{ folder: 'a', status: 'failed' }, b, a]), [b])
+  const a: Receipt = {
+    id: 'install',
+    folder: 'a',
+    status: 'installed',
+    skill: 'sample',
+    source: 'a',
+    kind: 'local',
+    tools: ['Codex'],
+    lock: 'lock',
+    count: 1,
+    bytes: 10,
+    digest: 'abc',
+    replacing: false,
+    created: '2026-12-19T11:00:00.000Z',
+    message: 'Installed',
+  }
+  const b: Receipt = { ...a, id: 'remove', action: 'remove', status: 'removed' }
+  assert.deepEqual(current([{ ...a, status: 'failed' }, b, a]), [b])
   assert.deepEqual(current([{ ...b, status: 'undone' }, a]), [a])
 })
 test('local history stores only the public identity and Mac reference date', () => {
-  const h = { name: 'sample', repository: 'Demo/R', instructions: 'private', rank: 3 }
+  const h = { name: 'sample', repository: 'Demo/R', instructions: 'private', rank: 3, partial: false }
   const v = saveHit(saveHit([], h), { ...h, repository: 'demo/r' })
   assert.equal(v.length, 1)
   assert.deepEqual(Object.keys(v[0]).sort(), ['date', 'name', 'repository'])
@@ -47,7 +69,7 @@ test('local history stores only the public identity and Mac reference date', () 
 })
 test('manual releases reject invalid assets, drafts, malformed tags and downgrades', () => {
   const asset = { name: 'SkillShelf-macOS-arm64.dmg', state: 'uploaded' }
-  const release = (tag) => ({
+  const release = (tag: string) => ({
     tag_name: 'v' + tag,
     prerelease: tag.includes('-'),
     draft: false,

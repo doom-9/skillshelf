@@ -1,10 +1,10 @@
-<p align="center"><img src="design/app-icon.png" width="96" height="96" alt=""></p>
+<p align="center"><img src="docs/assets/app-icon.png" width="96" height="96" alt=""></p>
 <h1 align="center">SkillShelf</h1>
 <p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
 <p align="center">Manage skills for OpenCode, Codex, and Claude Code in one Mac app. No Terminal required.</p>
 
 <p align="center">
-  <a href="https://github.com/doom-9/skillshelf/releases/download/v0.5.0-preview.1/SkillShelf-macOS-arm64.dmg"><img src="design/download-mac.en.svg" width="264" height="54" alt="Download SkillShelf for Mac (DMG)"></a>
+  <a href="https://github.com/doom-9/skillshelf/releases/download/v0.5.0-preview.1/SkillShelf-macOS-arm64.dmg"><img src="docs/assets/download-mac.en.svg" width="264" height="54" alt="Download SkillShelf for Mac (DMG)"></a>
 </p>
 <p align="center">
   Apple silicon · macOS 26 or later · <strong>App interface in Simplified Chinese only</strong><br>
@@ -14,7 +14,7 @@
 > [!IMPORTANT]
 > This preview uses an ad hoc signature. It has no Developer ID signature or Apple notarization. macOS may block it on first launch. Verify the download source and read the [first launch guide](docs/getting-started.en.md) before opening it.
 
-![SkillShelf showing a project library and the three tools sharing the selected skill](design/screens/native-maintenance.png)
+![SkillShelf showing a project library and the three tools sharing the selected skill](docs/assets/screens/native-maintenance.png)
 
 ## What you can do
 

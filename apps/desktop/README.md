@@ -30,7 +30,7 @@ pnpm build
 pnpm dev
 ```
 
-`pnpm check` 检查 Core 和协议类型并运行引擎测试。`pnpm build` 将不含测试的 JS 输出到 `packages/dist`。`pnpm dev` 和根目录 `make core` 启动只读会话。它从标准输入逐行读取 JSON-RPC，按回车提交，按 Ctrl-D 退出。下面的请求会扫描本机技能库。只想试用隔离安装时，从 `packages` 运行 `pnpm demo`，发送 `engine.info` 或 `skills.list`。
+`pnpm check` 检查 Core 和协议类型并运行引擎测试。`pnpm build` 只将引擎和协议编译为 JS，输出到 `packages/dist`。`pnpm dev` 和根目录 `make core` 启动只读会话。它从标准输入逐行读取 JSON-RPC，按回车提交，按 Ctrl-D 退出。下面的请求会扫描本机技能库。只想试用隔离安装时，从 `packages` 运行 `pnpm demo`，发送 `engine.info` 或 `skills.list`。
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"library.scan","params":{"projects":[]}}
@@ -54,11 +54,14 @@ make dev
 | `make dev` | 构建并打开 `build/desktop/SkillShelf Preview.app`，读取本机技能库。再次运行时请求该应用正常退出，写入期间会拒绝退出 |
 | `make build` | 只构建完整应用。单独编译引擎用 `make core-build` |
 | `make package` | 构建完整应用，在 `dist/` 生成 DMG 和对应的 SHA-256 文件 |
+| `make typecheck` | 检查 NSH 工程、引擎、协议和 TypeScript 工程脚本 |
 | `make check` | 检查文档及类型，运行引擎、桌面状态、构建脚本和 NSH 测试 |
 | `make clean` | 清除测试截图、NSH 临时输出和 `packages/dist`。保留应用、DMG、依赖和原生编译缓存 |
 | `make docs-sync`、`make docs-check` | 从版本记录、验收结果和路线图汇总交接页，再只读校验文档 |
 
-`scripts/desktop.mjs` 明确用 `App.tsx` 打包，跳过模拟数据。NSH 生成原生宿主和图标，脚本把 Node、编译后的 Core 和协议、生产依赖及许可装入同一个应用。只有 Node 启用 JIT。`nsh.json` 记录系统显示版本和构建号。
+`scripts/` 中的 `.mts` 文件由 Node 24 直接执行。新增脚本使用可擦除的 TypeScript 类型，本地模块导入写全扩展名。在完整仓库的 `packages/` 下运行 `pnpm typecheck:scripts` 可单独检查脚本。[脚本配置](../../packages/tsconfig.scripts.json) 复用严格检查规则，不输出文件。
+
+`scripts/desktop.mts` 明确用 `App.tsx` 打包，跳过模拟数据。NSH 生成原生宿主和图标，脚本把 Node、编译后的 Core 和协议、生产依赖及许可装入同一个应用。只有 Node 启用 JIT。`nsh.json` 记录系统显示版本和构建号。
 
 `make dev` 每次构建并启动一次。首次构建、原生依赖或 Rust 代码变化时，重新编译原生宿主耗时较长。构建脚本默认通过 `xcrun` 查找 macOS SDK。显式切换 `SDKROOT` 或 Rust 编译选项也可能触发重新编译。
 

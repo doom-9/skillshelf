@@ -38,14 +38,14 @@ make verify-dmg
 打包后可从根目录运行以下检查。默认离线验收和沙盒验收分别执行。联网验收需要 skills.sh 和 GitHub 可用。
 
 ```sh
-node scripts/verify-desktop.mjs --dmg
+node scripts/verify-desktop.mts --dmg
 make verify-dmg
 SKILLSHELF_ONLINE=1 make test-native
 make verify-clients
 make verify-upgrade
 ```
 
-`make verify-clients` 需要开发机已安装 OpenCode、Codex 和 Claude Code，使用临时配置查询本地技能登记结果。`make verify-upgrade` 默认使用当前应用包验证跨进程历史和中断恢复。用 `node scripts/verify-upgrade.mjs` 传入可信的旧应用包路径时，先核对签名，再运行其中的内置引擎创建隔离数据，最后用当前引擎检查升级。两项检查都不会随安装包分发。验收范围见[验收清单](acceptance.md)。
+`make verify-clients` 需要开发机已安装 OpenCode、Codex 和 Claude Code，使用临时配置查询本地技能登记结果。`make verify-upgrade` 默认使用当前应用包验证跨进程历史和中断恢复。用 `node scripts/verify-upgrade.mts` 传入可信的旧应用包路径时，先核对签名，再运行其中的内置引擎创建隔离数据，最后用当前引擎检查升级。两项检查都不会随安装包分发。验收范围见[验收清单](acceptance.md)。
 
 ## 发布到 GitHub
 

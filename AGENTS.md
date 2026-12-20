@@ -4,7 +4,7 @@
 
 ## 从哪里改
 
-- 桌面界面只用 Native Shell（NSH）、TSX 和 Signals，入口在 [apps/desktop](apps/desktop/README.md)。优先 Apple 芯片 Mac 和 macOS 26+，保留系统窗口、键盘操作和 Liquid Glass 风格。Windows 11 后续复用同一套界面。`design/` 是交互原型，旧 Swift 客户端已退役。
+- 桌面界面只用 Native Shell（NSH）、TSX 和 Signals，入口在 [apps/desktop](apps/desktop/README.md)。优先 Apple 芯片 Mac 和 macOS 26+，保留系统窗口、键盘操作和 Liquid Glass 风格。Windows 11 后续复用同一套界面。README 和文档的图片放在 [docs/assets](docs/assets/)。
 - 原生能力放在 `apps/desktop/ext/skillshelf-native`。共享引擎在 `packages/core`，请求和响应类型在 `packages/protocol`。修改 RPC 时同时核对 Rust 方法白名单、进程权限、引擎分发和界面调用，见 [架构与数据流](docs/architecture.md)。
 - 保持中英文界面同步。修改源文案和 `apps/desktop/resources/en.json`，界面直接导入翻译表。`Preview.tsx` 是模拟数据入口，打包用 `App.tsx`。不手改 `.nsh/`、`target/` 或应用包内的文件。
 

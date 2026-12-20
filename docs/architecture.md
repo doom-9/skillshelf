@@ -31,7 +31,7 @@ flowchart TD
 | 安装预览与确认 | [install.tsx](../apps/desktop/src/install.tsx)、[dialogs.tsx](../apps/desktop/src/dialogs.tsx) | `state.ts` 的 `preview`、`confirm` 和 `rpc`，再查 [安装请求](../packages/core/install/rpc.ts) |
 | 原生对话框、偏好、进程异常 | [native.ts](../apps/desktop/src/native.ts)、[lib.rs](../apps/desktop/ext/skillshelf-native/src/lib.rs) | [preferences.rs](../apps/desktop/ext/skillshelf-native/src/preferences.rs)、[engine.rs](../apps/desktop/ext/skillshelf-native/src/engine.rs) |
 | 请求类型、响应与错误 | [packages/protocol](../packages/protocol/index.ts) | Rust `route` 白名单和下表相应入口。每个进程只接受自己的方法 |
-| 翻译、图标、签名或安装包 | [resources](../apps/desktop/resources)、[nsh.json](../apps/desktop/nsh.json) | [desktop.mjs](../scripts/desktop.mjs)、[desktop-tools.mjs](../scripts/desktop-tools.mjs)、[dmg-layout.py](../scripts/dmg-layout.py) |
+| 翻译、图标、签名或安装包 | [resources](../apps/desktop/resources)、[nsh.json](../apps/desktop/nsh.json) | [desktop.mts](../scripts/desktop.mts)、[desktop-tools.mts](../scripts/desktop-tools.mts)、[dmg-layout.py](../scripts/dmg-layout.py) |
 
 ### 四个会话为什么分开
 
@@ -70,8 +70,10 @@ Rust 按需启动 `Contents/Helpers/node`。每个会话串行处理请求，清
 
 根目录的 [Makefile](../Makefile) 统一调度两个工程。`apps/desktop` 由 NSH 直接编译，`packages` 由 pnpm 管理 Core 和协议。界面只读协议类型、版本和翻译 JSON，运行时操作走上面的 Rust 和 JSON-RPC 通道。
 
+Node 24 直接运行 `scripts/` 中的 TypeScript ES 模块。[脚本检查](../packages/tsconfig.scripts.json) 使用 `module: Preserve`，让桌面状态测试可以导入独立 NSH 工程中的 `domain.ts`。检查只读源码，[引擎编译](../packages/tsconfig.build.json) 仍使用 `NodeNext`，应用内不包含工程脚本。
+
 `make sample` 和 `nsh run` 从 [Preview.tsx](../apps/desktop/Preview.tsx) 注入内存数据，再加载同一套界面。`make core` 单独启动只读扫描引擎。开发者可分别修改两边，无需同时启动。
 
 `make dev` 和 `make build` 明确从 [App.tsx](../apps/desktop/App.tsx) 构建原生 `.app`。脚本加入 Node、编译后的引擎与协议、生产依赖和许可，签名并验证后替换固定入口。只有 `make dev` 会请求本工作区的预览应用正常退出并重启。`make package` 另用 `dmgbuild` 设置 Finder 背景、图标位置和 `/Applications` 链接。命令和证书配置见 [发布指南](release.md)。
 
-Mac 界面采用 NSH 原生窗口和控件。[设计原型](mac-design.md) 用于对照交互意图。Windows 可复用 TSX、协议和引擎业务规则，AppKit、UserDefaults、目录联接、数据目录、子进程路径及安装包仍需平台适配和验收，见 [路线图](ROADMAP.md)。
+Mac 界面采用 NSH 原生窗口和控件。运行 `make sample` 可对照[界面规范](mac-design.md)检查交互。Windows 可复用 TSX、协议和引擎业务规则，AppKit、UserDefaults、目录联接、数据目录、子进程路径及安装包仍需平台适配和验收，见 [路线图](ROADMAP.md)。

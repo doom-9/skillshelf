@@ -6,7 +6,7 @@
 
 打开 SkillShelf 即可查看本机的用户技能。`⌘O` 添加项目，`⌘F` 搜索名称和原始 ID，`⌘R` 重新扫描。项目列表保存在本机应用偏好设置中，不会向项目目录写配置。当前版本的入口见[体验指南](desktop-preview.md)。
 
-![Mac 原生技能库，截图使用隔离测试数据](../design/screens/native-library.png)
+![Mac 原生技能库，截图使用隔离测试数据](assets/screens/native-library.png)
 
 ## 如何理解扫描结果
 

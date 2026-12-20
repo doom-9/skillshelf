@@ -4,7 +4,27 @@
 
 ## Native Shell · 1.0.0-rc.2
 
-2026-12-20 在 Apple 芯片 Mac、macOS 27.3 上分别验证了独立 NSH 界面和 Node 引擎。68 项 Node 测试、7 项 macOS 界面测试、3 项 Rust 测试及应用和 DMG 隔离启动均通过。
+2026-12-20 在 Apple 芯片 Mac、macOS 27.3 上，11 个工程脚本通过严格类型检查。69 项 Node 测试、7 项 macOS 界面测试、3 项 Rust 测试及应用和 DMG 隔离启动均通过。
+
+### 工程脚本迁移复验 · 2026-12-20
+
+使用 Node 24.23.0、工作区 pnpm 12.29.0、TypeScript 5.9.3、NSH 0.10.1 和 Rust 1.100.1。版本沿用 `1.0.0-rc.2`。
+
+| 检查 | 结果和范围 |
+| --- | --- |
+| 脚本类型 | `make typecheck` 通过。用 TypeScript 编译器在内存中给每个脚本加入一个隐式 `any` 参数，11 个文件分别报错。检查启用 `noEmit`，无新增运行依赖 |
+| 独立运行 | 在只有 `packages/` 的临时目录用缓存离线安装锁定依赖，`pnpm check`、`pnpm build` 通过。另一份无 `node_modules` 的完整源码副本通过 `make docs-check`、`make clean` 和 9 项脚本与桌面状态测试 |
+| 测试 | `make check` 通过 60 项引擎测试、9 项脚本与桌面状态测试和 7 个无窗口场景。新增用例检查安装器响应的协议、请求编号、结果类型和错误消息。`make ui-test-mac` 通过 7 个场景。默认跳过的内置引擎集成用例由 `make test-native` 补验，3 项 Rust 测试均通过 |
+| 应用 | `make core-build`、`make build` 和 `make verify-mac` 通过。包内引擎与独立编译产物的 15 个 JS 文件逐个一致，不含工程脚本 |
+| 升级与登记 | `make verify-upgrade` 通过当前版本跨进程恢复与撤销。`make verify-clients` 使用临时目录通过 OpenCode 2.6.6、Codex CLI 0.178.0-alpha.5 和 Claude Code 2.1.326 的登记、安装和撤销检查，未发起模型请求 |
+| 安装包 | `make package` 沿用 Python 和 `dmgbuild`。`make verify-dmg`、SHA-256 校验和隔离启动通过。安装包 53,944,320 字节，SHA-256 为 `3c68d75725053ad1de50d14b1db416e560c0d481583f42ed9bf70bce9181b965`，仅本地临时签名，未发布 |
+| 交接与工作流 | `make docs-sync`、`make docs-check` 和本地 `actionlint` 通过。未触发 GitHub Actions，未复测 Windows、历史版本升级、在线目录、独立设备、正式签名或公证 |
+
+### 网页原型清理复验 · 2026-12-20
+
+- 使用 Node 24.23.0、工作区 pnpm 12.29.0、Rust 1.100.1 和 NSH 0.10.1。`make typecheck`、`make test-node`、`make ui-test-mac` 通过。测试后运行 `make clean` 清除临时输出，保留现有应用、DMG 和原生编译缓存。
+- `make docs-sync` 和 `make docs-check` 通过。另核对 25 份 Markdown 的本地链接和内嵌 HTML 图片。12 个资源均有引用，逐个比对 Git 对象哈希与迁移前一致。中英文首页仅图片路径变化。
+- 此次清理未改应用源码或打包流程，未重新构建应用、制作 DMG 或复测 Rust 集成和升级。下方保留工程拆分时的结果。
 
 ### 开发工程拆分复验 · 2026-12-20
 

@@ -1,18 +1,18 @@
 import { existsSync, globSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import manifest from '../packages/package.json' with { type: 'json' }
+import desktop from '../apps/desktop/nsh.json' with { type: 'json' }
 
-process.chdir(fileURLToPath(new URL('..', import.meta.url)))
-const read = (path) => readFileSync(path, 'utf8')
-const { version, scripts } = JSON.parse(read('packages/package.json'))
+process.chdir(resolve(import.meta.dirname, '..'))
+const read = (path: string) => readFileSync(path, 'utf8')
+const { version, scripts } = manifest
 const targets = new Set(
   [...read('Makefile').matchAll(/^([a-z][\w-]*(?: +[a-z][\w-]*)*):/gm)].flatMap(([, names]) => names.split(/ +/))
 )
-const desktop = JSON.parse(read('apps/desktop/nsh.json'))
 if (desktop.version !== version.split('-')[0]) throw Error('packages/package.json 与 nsh.json 的版本不一致。')
 
 // Only quote recorded results. A new version must never inherit the last one's test claims.
-function latest(path) {
+function latest(path: string) {
   const lines = read(path).split(/\r?\n/)
   const i = lines.findIndex((line) => line.startsWith('## '))
   if (i < 0 || lines[i].trim().split(/\s+/).at(-1) !== version)
