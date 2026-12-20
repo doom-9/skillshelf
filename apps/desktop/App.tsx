@@ -3,7 +3,8 @@ import { Input } from 'nsh/base'
 import { Menu } from 'nsh/desktop'
 import { Library } from './src/library'
 import { attention, base, interrupted, tools } from './src/domain'
-import { version } from './src/generated'
+import { version } from './src/resources'
+import { Shelf } from './src/native'
 import {
   t,
   inventory,
@@ -189,7 +190,7 @@ function Sidebar() {
       <Nav id="settings" icon="settings" />
       <View style={{ paddingTop: 10, paddingLeft: 11 }}>
         <Label size={11} color={c().muted}>
-          {'Preview   ·   ' + version}
+          {(Shelf.sample ? t('模拟数据', 'Sample data') : 'Preview') + '   ·   ' + version}
         </Label>
       </View>
     </View>

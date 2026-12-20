@@ -4,9 +4,12 @@ import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
 const read = (path) => readFileSync(path, 'utf8')
-const { version, scripts } = JSON.parse(read('package.json'))
+const { version, scripts } = JSON.parse(read('packages/package.json'))
+const targets = new Set(
+  [...read('Makefile').matchAll(/^([a-z][\w-]*(?: +[a-z][\w-]*)*):/gm)].flatMap(([, names]) => names.split(/ +/))
+)
 const desktop = JSON.parse(read('apps/desktop/nsh.json'))
-if (desktop.version !== version.split('-')[0]) throw Error('package.json 与 nsh.json 的版本不一致。')
+if (desktop.version !== version.split('-')[0]) throw Error('packages/package.json 与 nsh.json 的版本不一致。')
 
 // Only quote recorded results. A new version must never inherit the last one's test claims.
 function latest(path) {
@@ -54,14 +57,19 @@ for (const page of pages) {
     if (!existsSync(resolve(dirname(page), decodeURIComponent(link.split(/[?#]/)[0]))))
       throw Error(`${page} 中的本地链接 ${link} 已失效。`)
   }
-  for (const [, name] of text.matchAll(/(?:`|^ *)pnpm ([\w:-]+)/gm)) {
+  // Retain the original commands in the historical part of the acceptance log.
+  const current = page === 'docs/acceptance.md' ? text.split('<!-- historical-commands -->')[0] : text
+  for (const [, name] of current.matchAll(/(?:`|^ *)make ([\w-]+)/gm)) {
+    if (!targets.has(name)) throw Error(`${page} 引用了未知命令 make ${name}`)
+  }
+  for (const [, name] of current.matchAll(/(?:`|^ *)pnpm ([\w:-]+)/gm)) {
     if (name !== 'install' && !Object.hasOwn(scripts, name))
       throw Error(`${page} 引用了未知命令 pnpm ${name}`)
   }
 }
 if (updated !== status) {
-  if (!process.argv.includes('--write')) throw Error(`${path} 摘要已过期，请运行 pnpm docs:sync。`)
+  if (!process.argv.includes('--write')) throw Error(`${path} 摘要已过期，请运行 make docs-sync。`)
   writeFileSync(path, updated)
   console.log(`已更新 ${path} 的进度摘要。`)
 }
-console.log(`${version} 进度摘要、${pages.length} 份文档的本地链接和 pnpm 命令检查通过。`)
+console.log(`${version} 进度摘要、${pages.length} 份文档的本地链接和 Make、pnpm 命令检查通过。`)

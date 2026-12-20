@@ -1,0 +1,6 @@
+{
+  "name": "@skillshelf/protocol",
+  "private": true,
+  "type": "module",
+  "exports": "./index.ts"
+}

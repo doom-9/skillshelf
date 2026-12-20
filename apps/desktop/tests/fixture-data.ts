@@ -42,6 +42,7 @@ export function largeLibrary() {
     })
   }
 }
+Shelf.sample = true
 Shelf.read = (k) => (k === 'library.workspaces.v1' ? '["/Users/demo/商店运营"]' : 'null')
 Shelf.save = () => {}
 Shelf.reveal = () => {}

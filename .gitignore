@@ -1,6 +1,7 @@
 node_modules/
 /build/
 /dist/
+/packages/dist/
 .DS_Store
 .env
 .env.*

@@ -15,7 +15,7 @@ import type {
   Snapshot,
   UpdateCheck,
 } from '../../../packages/protocol/index'
-import { messages, version } from './generated'
+import { messages, version } from './resources'
 import {
   current,
   key,

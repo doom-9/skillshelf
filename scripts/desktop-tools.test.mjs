@@ -22,15 +22,17 @@ test('clean preserves the app, distribution and native cache across repeated cal
     'dist/SkillShelf-macOS-arm64.dmg',
     'dist/SkillShelf-macOS-arm64.dmg.sha256',
     'apps/desktop/src/state.ts',
+    'apps/desktop/src/resources.ts',
+    'packages/core/main.ts',
     'apps/desktop/target/runner/native',
     'apps/desktop/.nsh/rust-describe/Cargo.lock',
   ]
   const temporary = [
     'apps/desktop/.nsh/screenshots/example.png',
     'apps/desktop/.nsh/test/sample.js',
-    'apps/desktop/.nsh/engine/core/main.js',
+    'apps/desktop/.nsh/out/bundle.js',
     'apps/desktop/.nsh/tsc.tsbuildinfo',
-    'apps/desktop/src/generated.ts',
+    'packages/dist/core/main.js',
   ]
   for (const file of [...retained, ...temporary]) {
     mkdirSync(dirname(join(root, file)), { recursive: true })
@@ -54,7 +56,7 @@ test('clean refuses a redirected NSH directory', (t) => {
 
 test('a mismatched explicit NSH binary fails before building', () => {
   const script = fileURLToPath(new URL('desktop.mjs', import.meta.url))
-  const result = spawnSync(process.execPath, [script, 'check'], {
+  const result = spawnSync(process.execPath, [script, 'build'], {
     env: { ...process.env, NSH_BIN: process.execPath },
     encoding: 'utf8',
   })

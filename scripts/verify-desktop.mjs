@@ -63,9 +63,13 @@ try {
     'Resources/Rust-NOTICES.txt',
     'Resources/NSH-LICENSE-APACHE.txt',
     'Resources/engine/node_modules/skills/package.json',
+    'Resources/engine/node_modules/yaml/package.json',
+    'Resources/engine/protocol/index.js',
     'Resources/engine/core/install/rpc.js',
   ])
     assert.ok(existsSync(join(copy, 'Contents', rel)), rel)
+  for (const rel of ['core/test', 'node_modules/typescript', 'node_modules/@skillshelf/protocol'])
+    assert.ok(!existsSync(join(copy, 'Contents/Resources/engine', rel)), rel)
   const path = f.write(join(f.home, '.agents/skills', 'sample-skill'), 'sample-skill', 'synthetic')
   const before = readFileSync(join(path, 'SKILL.md'), 'utf8')
   const restricted = process.argv.includes('--isolated')

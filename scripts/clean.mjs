@@ -3,18 +3,18 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 // Keep the last working app, release files and expensive native compilation caches.
-const root = fileURLToPath(new URL('../apps/desktop/', import.meta.url))
-for (const folder of ['src', '.nsh']) {
+const root = fileURLToPath(new URL('../', import.meta.url))
+for (const folder of ['apps', 'apps/desktop', 'apps/desktop/.nsh', 'packages']) {
   const path = join(root, folder)
   if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink())
     throw Error(`Refusing to clean through a symlink: ${path}`)
 }
 for (const name of [
-  '.nsh/screenshots',
-  '.nsh/test',
-  '.nsh/engine',
-  '.nsh/tsc.tsbuildinfo',
-  'src/generated.ts',
+  'apps/desktop/.nsh/screenshots',
+  'apps/desktop/.nsh/test',
+  'apps/desktop/.nsh/out',
+  'apps/desktop/.nsh/tsc.tsbuildinfo',
+  'packages/dist',
 ]) {
   rmSync(join(root, name), { recursive: true, force: true })
 }

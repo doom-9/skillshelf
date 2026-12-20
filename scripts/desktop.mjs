@@ -19,22 +19,22 @@ import { licenses } from './desktop-licenses.mjs'
 import { dmgPython, findNsh } from './desktop-tools.mjs'
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)))
-const [task = 'check', ...args] = process.argv.slice(2)
-const buildsApp = ['dev', 'build', 'package'].includes(task)
+const task = process.argv[2]
+if (!['dev', 'build', 'package'].includes(task)) throw Error('Expected dev, build or package')
 // NSH includes SDKROOT in its native build fingerprint. Apple tools sometimes
 // set it implicitly, so use the same SDK path when launched from a plain shell.
-if (process.platform === 'darwin' && (buildsApp || task === 'check')) {
+if (process.platform === 'darwin') {
   process.env.SDKROOT ||= realpathSync(
     execFileSync('/usr/bin/xcrun', ['--sdk', 'macosx', '--show-sdk-path'], { encoding: 'utf8' }).trim()
   )
 }
 process.env.RUSTUP_TOOLCHAIN ??= '1.100.1'
-if (buildsApp || task === 'check')
-  process.env.RUSTFLAGS = `${process.env.RUSTFLAGS || ''} --remap-path-prefix=${homedir()}=/builder`.trim()
+process.env.RUSTFLAGS = `${process.env.RUSTFLAGS || ''} --remap-path-prefix=${homedir()}=/builder`.trim()
 const run = (bin, ...args) => execFileSync(bin, args, { stdio: 'inherit' })
 const start = performance.now()
 const json = (file) => JSON.parse(readFileSync(file, 'utf8'))
-const manifest = json('package.json')
+const manifest = json('packages/package.json')
+const core = json('packages/core/package.json')
 const root = 'apps/desktop'
 const meta = json(`${root}/nsh.json`)
 const version = manifest.version
@@ -42,16 +42,6 @@ if (version.split('-')[0] !== meta.version) throw Error('Mismatched desktop vers
 const assets = resolve(root, 'resources')
 const dir = resolve('build/desktop')
 const nsh = findNsh()
-const table = JSON.stringify(json(join(assets, 'en.json')))
-const generated = `${root}/src/generated.ts`
-const source = `export const version = '${version}'\nexport const messages: Record<string,string> = ${table}\n`
-if (!existsSync(generated) || readFileSync(generated, 'utf8') !== source) writeFileSync(generated, source)
-if (!buildsApp) {
-  process.chdir(root)
-  if (task === 'test') mkdirSync('.nsh/screenshots', { recursive: true })
-  run(nsh, task, ...args)
-  process.exit(0)
-}
 if (
   process.versions.node !== manifest.engines.node ||
   process.arch !== 'arm64' ||
@@ -84,7 +74,8 @@ try {
   run(
     nsh,
     'package',
-    root,
+    // A bare `nsh run` uses Preview.tsx. Only the packaged entry uses the engine.
+    join(root, 'App.tsx'),
     '--target',
     'macos',
     '--arch',
@@ -94,7 +85,7 @@ try {
     '-o',
     stage
   )
-  run(process.execPath, 'node_modules/typescript/bin/tsc', '--outDir', join(stage, 'engine'))
+  run(process.execPath, 'packages/node_modules/typescript/bin/tsc', '-p', 'packages/tsconfig.build.json', '--outDir', engine)
   mkdirSync(dirname(helper), { recursive: true })
   copyFileSync(process.execPath, helper)
   copyFileSync(resolve(dirname(process.execPath), '../LICENSE'), join(resources, 'Node-LICENSE.txt'))
@@ -111,23 +102,18 @@ try {
     SkillShelfVersion: version,
   }))
     run('plutil', '-replace', key, '-string', value, plist)
-  rmSync(engine, { recursive: true, force: true })
   mkdirSync(join(engine, 'node_modules'), { recursive: true })
   writeFileSync(join(engine, 'package.json'), JSON.stringify({ private: true, type: 'module' }))
-  for (const folder of ['core', 'protocol'])
-    cpSync(join(stage, 'engine', folder), join(engine, folder), {
-      recursive: true,
-      filter: (src) => !src.endsWith('/test'),
-    })
   const included = new Set()
   function include(name) {
     if (included.has(name)) return
     included.add(name)
-    const folder = join('node_modules', name)
-    cpSync(folder, join(engine, folder), { recursive: true, dereference: true })
+    const folder = join('packages/node_modules', name)
+    cpSync(folder, join(engine, 'node_modules', name), { recursive: true, dereference: true })
     for (const dep of Object.keys(json(join(folder, 'package.json')).dependencies ?? {})) include(dep)
   }
-  for (const name of Object.keys(manifest.dependencies)) include(name)
+  // Protocol is compiled beside Core. Never copy its workspace symlink or sources.
+  for (const name of Object.keys(core.dependencies)) if (name !== '@skillshelf/protocol') include(name)
   const sign = [
     '--force',
     '--sign',

@@ -4,7 +4,25 @@
 
 ## Native Shell · 1.0.0-rc.2
 
-2026-12-20 在 Apple 芯片 Mac、macOS 27.3 上通过 68 项 Node 测试、7 项 macOS 界面测试和 3 项 Rust 测试。DMG 隔离启动通过，正式签名、公证及独立设备验收待完成。
+2026-12-20 在 Apple 芯片 Mac、macOS 27.3 上分别验证了独立 NSH 界面和 Node 引擎。68 项 Node 测试、7 项 macOS 界面测试、3 项 Rust 测试及应用和 DMG 隔离启动均通过。
+
+### 开发工程拆分复验 · 2026-12-20
+
+沿用 Node 24.23.0、pnpm 12.29.0、Rust 1.100.1 和 NSH 0.10.1。下方更早记录保留执行当时的命令，当前操作见[开发指南](../apps/desktop/README.md)。
+
+| 检查 | 结果和范围 |
+| --- | --- |
+| 独立 NSH 工程 | 在临时目录只放 `apps/desktop` 源码、`packages/protocol` 和 `packages/package.json`，不复制缓存、生成文件或 Node 依赖。从 `PATH` 移除 Node 和 pnpm，`nsh check`、`nsh build`、`nsh test`、`make ui-test-mac` 均通过。复用了用户级工具与 Cargo 缓存 |
+| 默认开发入口 | 同一环境用 `nsh run --auto-reload --headless` 启动 macOS 宿主，通过 `nsh test --attach` 核对「模拟数据」、完整版本号及搜索 `weekly` 后显示的订单周报样例 |
+| 独立 Node 工程 | 仅复制 `packages/` 源码，在临时目录用已有 pnpm 缓存按锁文件离线安装。`pnpm build`、`pnpm check` 和 60 项引擎测试通过。`make core` 在临时主目录响应扫描并拒绝安装。隔离演示的源码与编译产物均能返回 `engine.info` |
+| 根目录命令 | `make setup`、`make core-build`、`make check` 通过。另有 8 项桌面状态和构建脚本测试。NSH 无窗口和 macOS 原生宿主分别通过 7 个场景。需要应用包的 Rust 用例由 `make test-native` 补验，3 项全部通过 |
+| 打包与恢复 | `make build`、`make verify-mac`、`make verify-upgrade`、`make package`、`make verify-dmg` 通过。应用在临时主目录只启动一个只读扫描引擎，使用编译后的协议和生产依赖，未包含引擎测试或 TypeScript 编译器 |
+| 客户端登记 | `make verify-clients` 通过。OpenCode 2.6.6、Codex CLI 0.178.0-alpha.5、Claude Code 2.1.326 在临时目录核对同名来源、安装与撤销，未发送模型请求 |
+| 交接与工作流 | 从源码副本验证 `make docs-check` 可发现未知的 Make 和 pnpm 命令。两份工作流通过本机 `actionlint` 检查，未触发 GitHub Actions。未复测在线目录、Windows、正式签名、公证或独立设备安装 |
+
+本次临时签名文件为 `dist/SkillShelf-macOS-arm64.dmg`，53,944,320 字节，SHA-256 为 `fbdde72a18921a19bc22dc42c51a9df52a5195af88f122f7f5fc650ff00a2096`。安装包仅用于本地验收，未发布。
+
+<!-- historical-commands -->
 
 ### 工程整理后的复验
 

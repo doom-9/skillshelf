@@ -18,6 +18,9 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm typecheck
-      - run: pnpm test
+        with:
+          package_json_file: packages/package.json
+      - run: pnpm --dir packages install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir packages check
+      - run: pnpm --dir packages build
+      - run: node --test scripts/*.test.mjs

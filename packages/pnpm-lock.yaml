@@ -184,13 +184,6 @@ settings:
 importers:
 
   .:
-    dependencies:
-      skills:
-        specifier: 1.11.0
-        version: 1.11.0
-      yaml:
-        specifier: 2.9.1
-        version: 2.9.1
     devDependencies:
       '@types/node':
         specifier: 24.10.1
@@ -198,6 +191,20 @@ importers:
       typescript:
         specifier: 5.9.3
         version: 5.9.3
+
+  core:
+    dependencies:
+      '@skillshelf/protocol':
+        specifier: workspace:*
+        version: link:../protocol
+      skills:
+        specifier: 1.11.0
+        version: 1.11.0
+      yaml:
+        specifier: 2.9.1
+        version: 2.9.1
+
+  protocol: {}
 
 packages:
 

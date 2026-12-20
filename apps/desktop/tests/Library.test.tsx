@@ -9,8 +9,9 @@ async function capture(app: Awaited<ReturnType<typeof open>>, name: string) {
 }
 
 test('search, issue filter and native selection', async () => {
-  const app = await open('./Fixture.tsx', { width: 1250, height: 780, platform: 'macos' })
+  const app = await open('../Preview.tsx', { width: 1250, height: 780, platform: 'macos' })
   await app.waitFor('id:library')
+  expect(app.texts().some((text) => text.startsWith('模拟数据'))).toBe(true)
   await capture(app, 'library')
   expect(app.shows('text:我的技能')).toBe(true)
   await app.type('id:search', 'weekly')
@@ -24,7 +25,7 @@ test('search, issue filter and native selection', async () => {
 })
 
 test('review stays separate from installation, including defaults', async () => {
-  const app = await open('./Fixture.tsx', { width: 1250, height: 780, platform: 'macos' })
+  const app = await open('../Preview.tsx', { width: 1250, height: 780, platform: 'macos' })
   await app.waitFor('id:install')
   await app.press('id:install')
   await app.waitFor('id:pick-source')
@@ -41,7 +42,7 @@ test('review stays separate from installation, including defaults', async () => 
 })
 
 test('discover, review identity, favorites and recent entries', async () => {
-  const app = await open('./Fixture.tsx', { width: 1250, height: 780, platform: 'macos' })
+  const app = await open('../Preview.tsx', { width: 1250, height: 780, platform: 'macos' })
   await app.press('id:nav-discover')
   await app.waitFor('text:电商运营')
   await capture(app, 'discover')
@@ -58,7 +59,7 @@ test('discover, review identity, favorites and recent entries', async () => {
 })
 
 test('live language, dark mode and smallest window', async () => {
-  const app = await open('./Fixture.tsx', { width: 975, height: 615, platform: 'macos' })
+  const app = await open('../Preview.tsx', { width: 975, height: 615, platform: 'macos' })
   await app.press('id:nav-settings')
   await app.press('text:English')
   await app.waitFor('text:Dark')
@@ -72,7 +73,7 @@ test('live language, dark mode and smallest window', async () => {
 })
 
 test('sensitive file consent, commit and review of undo', async () => {
-  const app = await open('./Fixture.tsx', { width: 1250, height: 780, platform: 'macos' })
+  const app = await open('../Preview.tsx', { width: 1250, height: 780, platform: 'macos' })
   await app.press('id:install')
   await app.press('id:pick-source')
   await app.waitFor('id:rename')
@@ -94,7 +95,7 @@ test('sensitive file consent, commit and review of undo', async () => {
 })
 
 test('cleanup confirms only obsolete backups', async () => {
-  const app = await open('./Fixture.tsx', { width: 1250, height: 780, platform: 'macos' })
+  const app = await open('../Preview.tsx', { width: 1250, height: 780, platform: 'macos' })
   await app.press('id:nav-settings')
   await app.press('text:管理备份')
   await app.waitFor('text:protected-copy')

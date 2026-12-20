@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const { name } = JSON.parse(readFileSync(join(root, 'apps/desktop/nsh.json'), 'utf8'))
 export const bundle = join(root, 'build', 'desktop', `${name}.app`)
-export const current = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version
+export const current = JSON.parse(readFileSync(join(root, 'packages/package.json'), 'utf8')).version
 
 export function fixture() {
   const temp = mkdtempSync(join(realpathSync(tmpdir()), 'SkillShelf QA '))

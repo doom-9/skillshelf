@@ -32,7 +32,7 @@ import {
   scan,
   scanning,
 } from './state'
-import { version } from './generated'
+import { version } from './resources'
 import { saveHit, interrupted } from './domain'
 import { c, wrap, row, card, hr, Button, Empty, Label, Note, Heading, Tag, Tile, date } from './ui'
 import { Actions } from './library'

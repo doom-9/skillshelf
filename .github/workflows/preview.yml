@@ -26,6 +26,8 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: packages/package.json
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.14'
@@ -33,7 +35,7 @@ jobs:
         env:
           CREATE_DRAFT: ${{ inputs.draft }}
         run: |
-          version=$(node -p 'require("./package.json").version')
+          version=$(node -p 'require("./packages/package.json").version')
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-(preview|rc)\.[1-9][0-9]*$ ]]
           # Development builds can be newer than the public download. Both pages must agree.
           download=$(grep -Eo '/releases/download/v[0-9.]+(-(preview|rc)\.[0-9]+)?/SkillShelf-macOS-arm64\.dmg' README.md | sort -u)
@@ -46,8 +48,7 @@ jobs:
             test "$GITHUB_REF" = "refs/tags/v$version"
             test "$download" = "/releases/download/v$version/SkillShelf-macOS-arm64.dmg"
           fi
-      - run: pnpm docs:check
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      - run: make docs-check
       - name: Install Native Shell and Rust
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
@@ -56,14 +57,12 @@ jobs:
           echo 'cc5d47a2b914517ccf87d1077562daf8c4f1849ae2bd5a885290642f1aa50678  nsh-macos-arm64.tar.gz' | shasum -a 256 -c -
           tar -xzf nsh-macos-arm64.tar.gz
           echo "NSH_BIN=$RUNNER_TEMP/nsh/bin/nsh" >> "$GITHUB_ENV"
-      - run: pnpm typecheck
-      - run: pnpm test
-      - run: pnpm desktop check
-      - run: pnpm desktop test --target macos --headless
-      - run: pnpm package:mac
-      - run: cargo test --locked --manifest-path apps/desktop/ext/skillshelf-native/Cargo.toml -- --include-ignored
-      - run: pnpm verify:upgrade
-      - run: pnpm verify:dmg
+      - run: make ui-check ui-test-mac
+      - run: pnpm --dir packages install --frozen-lockfile --ignore-scripts
+      - run: pnpm --dir packages typecheck
+      - run: make test-node
+      - run: make package
+      - run: make test-native verify-upgrade verify-dmg
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: SkillShelf-macOS-arm64

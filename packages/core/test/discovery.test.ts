@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { validListing } from '../install/source.ts'
 import { browse, rankedSkills, topicSkills } from '../directory.ts'
 
-const root = fileURLToPath(new URL('../../../', import.meta.url))
+const workspace = fileURLToPath(new URL('../../', import.meta.url))
 const preload = `
 globalThis.fetch = async (url,options) => {
   const target = new URL(url)
@@ -46,10 +46,9 @@ function dispatch(queries: unknown[], method = 'market.search', mock = preload) 
       process.execPath,
       [
         '--permission',
-        `--allow-fs-read=${join(root, 'packages')}`,
-        `--allow-fs-read=${join(root, 'node_modules')}`,
+        `--allow-fs-read=${workspace}`,
         '--import=data:text/javascript,' + encodeURIComponent(mock),
-        join(root, 'packages/core/discovery.ts'),
+        join(workspace, 'core/discovery.ts'),
       ],
       {
         cwd: folder,
