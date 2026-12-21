@@ -34,7 +34,7 @@ import {
 } from './src/state'
 import { Discovery, Settings, Records } from './src/pages'
 import { Panels } from './src/dialogs'
-import { c, row, Icon, Label, Button, Tip } from './src/ui'
+import { c, row, Icon, Label, Button, Tip, glass } from './src/ui'
 
 const names = () =>
   ({
@@ -125,14 +125,22 @@ function Sidebar() {
   return (
     <View
       style={{
+        // Floating Liquid Glass panel: the inset and radius give the glass an edge to
+        // highlight, and the tint replaces an opaque fill that would hide the material.
         width: windowSize().width < 1100 ? 192 : 218,
+        margin: 8,
+        marginRight: 0,
+        borderRadius: 18,
         paddingHorizontal: 12,
         paddingBottom: 14,
-        backgroundColor: c().rail,
         glassEffect: 'regular',
+        glassTintColor: c().rail,
+        backdropFilter: 'blur(24px)',
       }}
     >
-      <View desktop={{ windowDrag: true }} style={{ ...row, height: 56, justifyContent: 'flex-end' }}>
+      {/* The glass starts 8pt from the window's corner. nsh.json puts the traffic lights
+          12pt inside it (center 27pt from the top), and this row centers on the same line. */}
+      <View desktop={{ windowDrag: true }} style={{ ...row, height: 38, justifyContent: 'flex-end' }}>
         <Button
           flat
           only
@@ -141,7 +149,7 @@ function Sidebar() {
           action={() => sidebar.set(false)}
         />
       </View>
-      <View style={{ ...row, gap: 10, paddingHorizontal: 9, marginBottom: 21 }}>
+      <View style={{ ...row, gap: 10, paddingHorizontal: 9, marginTop: 18, marginBottom: 21 }}>
         <View
           style={{
             height: 34,
@@ -203,7 +211,7 @@ function Header() {
       {!sidebar() ? (
         <View style={{ paddingLeft: 70 }}>
           <Button
-            flat
+            glass
             only
             icon="sidebar"
             label={t('显示侧栏', 'Show sidebar')}
@@ -220,10 +228,10 @@ function Header() {
             style={{
               ...row,
               width: windowSize().width > 1150 ? 305 : 232,
-              height: 35,
-              paddingHorizontal: 11,
-              backgroundColor: c().soft,
-              borderRadius: 11,
+              height: 34,
+              paddingHorizontal: 12,
+              borderRadius: 17,
+              ...glass(),
             }}
             focusWithinStyle={{ borderColor: c().accent, borderWidth: 1 }}
           >
@@ -260,6 +268,7 @@ function Header() {
           </View>
           <Button
             icon={online() && query().trim() ? 'search' : 'refresh'}
+            glass
             only
             label={online() ? t('在线搜索', 'Search online') : t('重新扫描', 'Rescan')}
             disabled={scanning()}
@@ -270,6 +279,7 @@ function Header() {
       <Button
         icon="plus"
         id="install"
+        glass
         primary
         label={t('安装技能', 'Install skill')}
         disabled={scanning()}
@@ -360,7 +370,7 @@ export function Banner() {
 function App() {
   effect(shortcuts)
   return (
-    <View style={{ flex: 1, flexDirection: 'row' }} onFileDrop={(e) => drop(e.uris)}>
+    <View style={{ flex: 1, flexDirection: 'row', backgroundColor: c().paper }} onFileDrop={(e) => drop(e.uris)}>
       {sidebar() ? <Sidebar /> : null}
       <View style={{ flex: 1, backgroundColor: c().paper }}>
         <Header />

@@ -7,7 +7,7 @@
   "singleInstance": true,
   "window": {
     "title": "SkillShelf Preview",
-    "titleBar": { "style": "hidden", "height": 52 },
+    "titleBar": { "style": "hidden", "height": 52, "controlsOffset": { "x": 20, "y": 20 } },
     "defaultSize": { "width": 1250, "height": 780 },
     "minSize": { "width": 975, "height": 615 },
     "backdrop": "sidebar",

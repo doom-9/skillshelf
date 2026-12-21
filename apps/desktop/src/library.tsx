@@ -44,6 +44,7 @@ import {
   hr,
   Icon,
   Button,
+  glass,
   Tile,
   Label,
   Heading,
@@ -411,12 +412,14 @@ export function Library() {
           <Label flex={1} bold color={c().muted}>
             {scanning() ? t('正在扫描…', 'Scanning…') : String(rows().length) + t(' 个技能', ' skills')}
           </Label>
-          <Button flat icon="sort" label={desc() ? 'Z → A' : 'A → Z'} action={() => desc.set(!desc())} />
-          <View style={{ ...row, gap: 1, padding: 2, borderRadius: 11, backgroundColor: c().soft }}>
+          <Button glass icon="sort" label={desc() ? 'Z → A' : 'A → Z'} action={() => desc.set(!desc())} />
+          {/* One glass capsule for the switcher; the segments inside stay flat (no glass on glass). */}
+          <View style={{ ...row, gap: 1, padding: 2, borderRadius: 18, ...glass() }}>
             <Button
               icon="list"
               selected={!grid()}
               flat
+              pill
               only
               label={t('列表', 'List')}
               action={() => grid.set(false)}
@@ -425,6 +428,7 @@ export function Library() {
               icon="grid"
               selected={grid()}
               flat
+              pill
               only
               label={t('网格', 'Grid')}
               action={() => grid.set(true)}

@@ -10,7 +10,7 @@ const light = {
   paper: '#ffffff',
   soft: '#f4f6fa',
   hover: '#e9edf480',
-  rail: '#eef2f9bb',
+  rail: '#eef2f940',
   accent: '#2667df',
   tint: '#e8f0ff',
   selected: '#edf4ff',
@@ -28,7 +28,7 @@ const dark = {
   paper: '#1c1e26',
   soft: '#252933',
   hover: '#41485780',
-  rail: '#202635c0',
+  rail: '#20263540',
   accent: '#85b4ff',
   tint: '#243e68',
   selected: '#253855',
@@ -221,6 +221,14 @@ export function Tip(p: { text: string }) {
     </Tooltip>
   )
 }
+/** Liquid Glass for toolbar controls. `tint` colors the glass itself (the primary action), so no
+ *  opaque fill hides the material; the blur is the fallback where the system draws no glass. */
+export const glass = (tint?: string) =>
+  ({
+    glassEffect: 'regular interactive',
+    backdropFilter: 'blur(20px)',
+    ...(tint ? { glassTintColor: tint } : {}),
+  }) as const
 export function Button(p: {
   label: string
   icon?: string
@@ -230,6 +238,10 @@ export function Button(p: {
   flat?: boolean
   selected?: boolean
   disabled?: boolean
+  /** Toolbar control: a Liquid Glass capsule instead of a solid fill. Keep it off in body content. */
+  glass?: boolean
+  /** Capsule corners without glass, for segments inside a glass group. */
+  pill?: boolean
   action: () => unknown
   id?: string
 }) {
@@ -251,11 +263,15 @@ export function Button(p: {
         ...row,
         justifyContent: 'center',
         height: 32,
-        paddingHorizontal: p.only ? 7 : 12,
-        borderRadius: 10,
+        paddingHorizontal: p.only ? (p.glass ? 8 : 7) : p.glass ? 14 : 12,
+        minWidth: p.glass && p.only ? 32 : undefined,
+        borderRadius: p.glass || p.pill ? 16 : 10,
         gap: 6,
         opacity: off() ? 0.45 : 1,
-        backgroundColor: p.primary
+        ...(p.glass ? glass(p.primary ? (p.danger ? '#cc343c' : '#2667df') : undefined) : {}),
+        backgroundColor: p.glass
+          ? 'transparent'
+          : p.primary
           ? p.danger
             ? '#cc343c'
             : '#2667df'
@@ -265,7 +281,11 @@ export function Button(p: {
               ? 'transparent'
               : c().soft,
       }}
-      hoverStyle={{ backgroundColor: p.primary ? (p.danger ? '#bc2431' : '#1458c9') : c().line }}
+      hoverStyle={
+        p.glass
+          ? { glassTintColor: p.primary ? (p.danger ? '#bc2431' : '#1458c9') : c().hover }
+          : { backgroundColor: p.primary ? (p.danger ? '#bc2431' : '#1458c9') : c().line }
+      }
       activeStyle={{ opacity: 0.65 }}
       focusVisibleStyle={{ borderWidth: 2, borderColor: c().accent }}
     >

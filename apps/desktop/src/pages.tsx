@@ -197,7 +197,7 @@ export function Discovery() {
         <>
           <View style={wrap}>
             {topic() ? (
-              <Button icon="back" label={t('全部分类', 'All topics')} action={() => browse('categories')} />
+              <Button glass icon="back" label={t('全部分类', 'All topics')} action={() => browse('categories')} />
             ) : null}
             <Label size={16} bold flex={1}>
               {topic()
@@ -213,10 +213,12 @@ export function Discovery() {
             {feed() === 'recent' ? (
               <>
                 <Button
+                  glass
                   label={saved().recording ? t('暂停记录', 'Pause history') : t('恢复记录', 'Resume history')}
                   action={() => setSaved({ recording: !saved().recording })}
                 />
                 <Button
+                  glass
                   danger
                   label={t('清空记录', 'Clear')}
                   disabled={!saved().recent.length}

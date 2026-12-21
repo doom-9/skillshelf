@@ -428,14 +428,15 @@ export function InstallFooter() {
     <View style={{ ...row, justifyContent: 'flex-end' }}>
       {(panel() === 'review' && (catalog() || detail()) && method() === 'install.apply') ||
       (panel() === 'select' && detail()) ? (
-        <Button label={t('上一步', 'Back')} action={back} />
+        <Button glass label={t('上一步', 'Back')} action={back} />
       ) : null}
-      <Button label={t('取消', 'Cancel')} action={close} />
+      <Button glass label={t('取消', 'Cancel')} action={close} />
       {panel() === 'detail' && detail() ? (
-        <Button primary label={t('选择安装范围', 'Choose destination')} action={() => panel.set('select')} />
+        <Button glass primary label={t('选择安装范围', 'Choose destination')} action={() => panel.set('select')} />
       ) : null}
       {panel() === 'select' ? (
         <Button
+          glass
           primary
           id="preview"
           disabled={!ready()}
@@ -445,6 +446,7 @@ export function InstallFooter() {
       ) : null}
       {panel() === 'updateCopy' ? (
         <Button
+          glass
           primary
           disabled={!rename().trim()}
           label={t('预览副本', 'Review copy')}
@@ -459,6 +461,7 @@ export function InstallFooter() {
       ) : null}
       {panel() === 'review' ? (
         <Button
+          glass
           primary
           id="confirm"
           danger={['remove', 'unlink'].includes(review()?.maintenance || '') || review()?.replacing}

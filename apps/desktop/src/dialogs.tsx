@@ -302,11 +302,13 @@ export function Panels() {
         ) : (
           <>
             <Button
+              glass
               label={minimal() || panel() === 'cleanup' ? t('取消', 'Cancel') : t('完成', 'Done')}
               action={close}
             />
             {panel() === 'clear' ? (
               <Button
+                glass
                 danger
                 primary
                 label={t('确认清空', 'Clear visits')}
@@ -318,6 +320,7 @@ export function Panels() {
             ) : null}
             {panel() === 'cleanup' ? (
               <Button
+                glass
                 danger
                 primary
                 label={t('永久清理', 'Delete permanently')}
